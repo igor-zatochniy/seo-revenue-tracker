@@ -151,7 +151,8 @@ jobs:
           path: dist
 
       - name: Unpack it
-        run: unzip -q dist/SEO-Revenue-Tracker-*-windows.zip -d app
+        shell: pwsh
+        run: Expand-Archive (Get-Item dist/SEO-Revenue-Tracker-*-windows.zip) app
 
       - name: Test the database of the program
         run: |
