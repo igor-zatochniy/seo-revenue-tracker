@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Builds the program for Windows: a zip with the program and its PostgreSQL.
-# Works on Linux and needs Go, curl, zip, unzip, and windres from mingw-w64:
-#   sudo apt-get install binutils-mingw-w64-x86-64 zip unzip
+# Builds the program for Windows with its PostgreSQL: an installer and a zip.
+# Works on Linux and needs Go, curl, zip, unzip, NSIS 3, and windres from mingw-w64:
+#   sudo apt-get install nsis binutils-mingw-w64-x86-64 zip unzip
 # The version comes from version.txt, or from the first argument.
 set -euo pipefail
 
@@ -33,8 +33,7 @@ echo "SEO Revenue Tracker $version"
 sed -e "s/@VERSION@/$version/g" -e "s/@VERSION_NUMBERS@/${version//./,},0/g" "$here/app.rc" > "$work/app.rc"
 (cd "$here" && x86_64-w64-mingw32-windres --preprocessor=cat --codepage=65001 -O coff -F pe-x86-64 -i "$work/app.rc" -o "$work/app.syso")
 cp "$work/app.syso" cmd/tracker/resource_windows_amd64.syso
-GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$version" -o "$program/SEO Revenue Tracker.exe" ./cmd/tracker
-printf '@"%%~dp0SEO Revenue Tracker.exe" demo\r\n' > "$program/Demo.cmd"
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$version -X main.look=window" -o "$program/SEO Revenue Tracker.exe" ./cmd/tracker
 
 echo "Database"
 download "$postgres_url" "$postgres_sha256" "$work/postgres.tgz"
@@ -65,6 +64,10 @@ GOOS=windows GOARCH=amd64 go list -deps -f '{{with .Module}}{{if .Dir}}{{.Path}}
   cp "$license" "$program/licenses/go/${module//\//_}.txt"
 done
 
+echo "Installer and archive"
+size=$(du -sk "$program" | cut -f1)
+(cd "$here" && makensis -V2 -INPUTCHARSET UTF8 "-DVERSION=$version" "-DSIZE=$size" "-DPROGRAM=$program" "-DOUTPUT=$output/SEO-Revenue-Tracker-$version-setup.exe" installer.nsi)
+printf '@start "" "%%~dp0SEO Revenue Tracker.exe" demo\r\n' > "$program/Demo.cmd"
 cd "$output"
 zip -q -9 -r "SEO-Revenue-Tracker-$version-windows.zip" "SEO Revenue Tracker"
-sha256sum SEO-Revenue-Tracker-*.zip | tee SHA256SUMS.txt
+sha256sum SEO-Revenue-Tracker-* | tee SHA256SUMS.txt
