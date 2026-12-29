@@ -21,8 +21,10 @@ import (
 	"github.com/igor-zatochniy/seo-revenue-tracker/internal/google"
 	"github.com/igor-zatochniy/seo-revenue-tracker/internal/google/fake"
 	"github.com/igor-zatochniy/seo-revenue-tracker/internal/local"
+	"github.com/igor-zatochniy/seo-revenue-tracker/internal/report"
 	"github.com/igor-zatochniy/seo-revenue-tracker/internal/store"
 	"github.com/igor-zatochniy/seo-revenue-tracker/internal/store/storetest"
+	"github.com/igor-zatochniy/seo-revenue-tracker/internal/value"
 )
 
 // Every text exists in both languages and takes the same arguments.
@@ -159,7 +161,9 @@ func TestDemoInBothLanguages(t *testing.T) {
 	for _, address := range screens {
 		p.open(address)
 	}
-	p.sees(p.open("/"), "What to fix first", "In /bags/ orders fell")
+	p.sees(p.open("/"), "What to fix first", "In /bags/ orders fell", "Clicks fell more than usual", "0 instead of ", "SEO Auditor: The page is closed for Google (noindex)", "The position went from ")
+	p.sees(p.open("/sites/1/pages"), "clicks −100%")
+	p.sees(p.open("/sites/2"), "no valuable page fell clearly below its usual clicks")
 	p.sees(p.send("/language", url.Values{"here": {"/sites/1/fixes"}}), `lang="uk"`, "Сторінку закрито від індексації Google", "№ 10 за часткою сторінок")
 	for _, address := range screens {
 		p.open(address)
@@ -169,6 +173,9 @@ func TestDemoInBothLanguages(t *testing.T) {
 		list := p.open("/sites/1/pages?q=" + page)
 		link := regexp.MustCompile(`/sites/1/pages/\d+`).FindString(list)
 		p.sees(p.open(link), page)
+		if page != "/cart/" {
+			p.sees(p.open(link), "замість приблизно", "середній із трьох попередніх періодів")
+		}
 	}
 	for address, want := range map[string]int{"/sites/99": 404, "/sites/x": 404, "/sites/1/pages/999999": 404, "/nothing": 404, "/connect": 404} {
 		res, err := p.Get(p.base + address)
@@ -327,4 +334,35 @@ func TestCRMFiles(t *testing.T) {
 	p.sees(p.open("/sites/1/check"), "$1,400", "September 2026")
 	p.sees(p.send("/sites/1/until", url.Values{"until": {"2026-10-25"}}), "can be compared from")
 	p.sees(p.upload("/sites/1/files", "files", map[string]string{"payments.csv": "event_key,deal_key,kind,posted_at,amount_minor,currency\nE1,D9,payment,2026-09-12T12:00:00Z,70000,USD\n"}), "$600 → $700", "Take the new amounts")
+}
+
+// Every reason has a text, and a long list opens on demand.
+func TestDropsOnTheScreen(t *testing.T) {
+	position, lower := 3.2, 7.9
+	n := numbers{view: view{Lang: english, Site: store.Site{ID: 1, Currency: "USD"}}, Report: &report.Report{Value: value.Result{ByMoney: true}, SiteDrop: &value.ClickDrop{Now: 12000, Expected: 20000, Swing: 0.08}}}
+	for i, why := range []report.Why{report.Gone, report.Lower, report.Rarer, report.Ignored, report.Gone, report.Gone, report.Gone} {
+		n.Drops = append(n.Drops, &report.ClickDrop{ClickDrop: value.ClickDrop{Now: 48, Expected: 100}, Page: &report.Page{PageTotal: store.PageTotal{ID: int32(i + 1)}}, Why: why,
+			Usual: store.ClickPeriod{Position: &position}, Now: store.ClickPeriod{Position: &lower}})
+	}
+	if first, rest := n.DropRows(false), n.DropRows(true); len(first.Rows) != 5 || len(rest.Rows) != 2 {
+		t.Errorf("%d and %d rows", len(first.Rows), len(rest.Rows))
+	}
+	for _, d := range n.Drops {
+		if text := n.Look(d).Text; text == "" || strings.Contains(text, "?why") {
+			t.Errorf("%s: %q", d.Why, text)
+		}
+	}
+	if text := n.Look(n.Drops[1]).Text; !strings.Contains(text, "from 3.2 to 7.9") {
+		t.Error(text)
+	}
+	if got := n.Change(n.Drops[0]); got != "−52%" {
+		t.Error(got)
+	}
+	if text := n.WholeSite(n.SiteDrop); !strings.Contains(strings.ReplaceAll(text, nbsp, " "), "12,000 clicks instead of about 20,000. Such a period usually differs by about 8%") {
+		t.Error(text)
+	}
+	n.Drops = n.Drops[:5]
+	if n.DropRows(true) != nil {
+		t.Error("nothing to open")
+	}
 }

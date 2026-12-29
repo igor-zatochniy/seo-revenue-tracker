@@ -4,7 +4,7 @@
 
 A site audit gives a list of a hundred mistakes and no answer to the first question: which one costs money? SEO Revenue Tracker takes clicks from Search Console and orders from GA4, counts what every page brings from Google in an ordinary month, and puts the findings of [SEO Auditor](https://github.com/igor-zatochniy/seo-auditor) in the order of that money.
 
-![The summary of a shop: revenue from Google, the section where orders fell, and what to fix first](docs/summary.png)
+![The summary of a shop: revenue from Google, the section where orders fell, and valuable pages that lost clicks](docs/summary.png)
 
 It runs on your own computer. The data goes from Google straight to a database beside the program and nowhere else.
 
@@ -25,6 +25,8 @@ The demo shows a shop and a B2B company with made-up numbers. It keeps its data 
 ## What it shows
 
 **Summary.** Revenue from Google for the last four weeks and whether a drop can be told from chance. Ten orders instead of fourteen mean nothing, and the program says so. It looks at every section on its own, because a fall in one of them hides easily behind the others.
+
+Orders of a single page are too few to notice that something broke, and clicks are not. So the summary also lists valuable pages that lost clicks: how many are missing, what they usually bring, and where to look first. That is a problem from the audit that closes the page or what Google itself shows: a worse position, fewer impressions, or fewer clicks from the same place. [How it decides](#when-a-fall-of-clicks-is-a-signal) is below.
 
 **Pages.** Clicks, orders, revenue, and value of every page, with the count behind each number.
 
@@ -72,6 +74,20 @@ Both formulas are also in plain SQL with checks, on made-up data: [`demo/page-va
 ```bash
 psql -X -v ON_ERROR_STOP=1 -f demo/page-value.sql
 ```
+
+## When a fall of clicks is a signal
+
+Clicks change all the time, and a list of everything that went down would be useless. The program compares the last four weeks of a page with what was to be expected: the middle one of the three periods of four weeks before. It expects less if the rest of the site fell, too, or if clicks of this page fell a year ago in the same weeks. A page gets on the list when all of this is true:
+
+- at least 50 clicks were expected, and at least 20% of them are missing;
+- the fall is far larger than the usual changes of this very page, which the program measures over the past year;
+- the missing clicks usually bring at least 0.25% of the value of the site.
+
+If all pages together fell like that, the summary says so, because then the reason is probably common.
+
+The limits come from a simulation of shops with 300 and 2,000 pages whose clicks usually change by 8–15%. There the rule raises a false alarm once in four months or less often. It finds nearly all valuable pages that lose 95% of clicks and three out of four or more that lose 60%. A loss of 40% it often misses: from one page out of five on a calm site to two out of three on a restless one. The test in [`internal/value/clicks_test.go`](internal/value/clicks_test.go) repeats a part of it.
+
+A page that Google stops showing at all gets on the list in one to two weeks. After about three months the new level becomes the usual one, and the page leaves the list. A problem from the audit stays on the screen **Fixes** until it is gone.
 
 ## What the numbers do not say
 

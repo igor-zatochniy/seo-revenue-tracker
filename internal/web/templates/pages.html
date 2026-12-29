@@ -13,7 +13,7 @@
 <div class="scroll"><table class="pages">
   <thead><tr><th scope="col">{{.T "page"}}</th>{{range .Columns}}<th scope="col" class="num"{{if .Sorted}} aria-sort="descending"{{end}}><a href="{{.Link}}" title="{{$.T "sort by" .Name}}">{{.Name}}</a></th>{{end}}</tr></thead>
   <tbody>{{range .Rows}}<tr>
-    <th scope="row"><a href="/sites/{{$.Site.ID}}/pages/{{.ID}}">{{.Path}}</a></th>
+    <th scope="row"><a href="/sites/{{$.Site.ID}}/pages/{{.ID}}">{{.Path}}</a>{{with .Drop}} <span class="badge bad">{{$.T "drops badge" ($.Change .)}}</span>{{end}}</th>
     <td class="num"><strong>{{if .PageTotal.Clicks}}{{$.Worth .Month}}{{else}}—{{end}}</strong></td>
     <td class="num">{{$.Num .PageTotal.Clicks}}</td>
     {{if $.CRM}}<td class="num">{{$.Num .Leads}}</td>{{end}}

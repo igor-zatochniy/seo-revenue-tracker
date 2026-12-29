@@ -72,6 +72,17 @@ func TestShop(t *testing.T) {
 	if brand, known := r.BrandShare(); !known || brand < 0.05 || brand > 0.4 {
 		t.Errorf("%.2f of clicks are about the brand, %v", brand, known)
 	}
+	// The closed page and the one that went down in Google, and nothing else.
+	if len(r.Drops) != 2 || r.SiteDrop != nil || !r.ClicksCompared || r.ClicksPeriod.Days() != 28 || !r.ClicksPeriod.To.Equal(*r.Span.LastSearch) {
+		t.Fatalf("%d drops, site %+v, %+v", len(r.Drops), r.SiteDrop, r.ClicksPeriod)
+	}
+	closed, lower := r.Drops[0], r.Drops[1]
+	if closed.Path != "/shoes/leather-ankle-boots/" || closed.Now.Clicks != 0 || closed.Why != Gone || closed.Fix == nil || closed.Fix.Code != "noindex" || r.Page(closed.ID).Drop != closed {
+		t.Errorf("%s: %+v", closed.Path, closed.ClickDrop)
+	}
+	if lower.Path != "/shoes/" || lower.Why != Lower || lower.Fix != nil || lower.Share() < 0.3 || lower.Share() > 0.7 || math.Abs(lower.Lost-(lower.Expected-float64(lower.Now.Clicks))*lower.PerClick) > 0.01 {
+		t.Errorf("%s: %s %+v", lower.Path, lower.Why, lower.ClickDrop)
+	}
 	if r.NowPeriod.Days() != 28 || r.Now.Days != 28 || r.Before.Days != 28 || r.YearAgo == nil {
 		t.Errorf("%+v %+v %+v", r.NowPeriod, r.Now, r.YearAgo)
 	}
@@ -100,6 +111,9 @@ func TestCompany(t *testing.T) {
 	}
 	if len(r.Pages) != 3 || r.Pages[0].Path != "/erp/" || !r.Value.ByMoney || r.Pages[0].Leads == 0 {
 		t.Errorf("%d pages, %+v", len(r.Pages), r.Pages)
+	}
+	if len(r.Drops) != 0 || r.SiteDrop != nil || !r.ClicksCompared {
+		t.Errorf("clicks of the company are as usual: %+v, site %+v", r.Drops, r.SiteDrop)
 	}
 	if r.Fixes[0].Code != "canonical_conflict" && r.Fixes[0].Code != "slow_response" {
 		t.Errorf("first %s", r.Fixes[0].Code)
@@ -148,5 +162,22 @@ func TestEmptySite(t *testing.T) {
 	site.PaymentsUntil = &enough
 	if g, _, err := LastGroups(t.Context(), s, site, 60, nil); err != nil || g == nil || g.Before.From.Format(time.DateOnly) != "2027-01-11" || g.Total.Before.Leads != 1 {
 		t.Errorf("%+v %v", g, err)
+	}
+}
+
+func TestWhy(t *testing.T) {
+	at := func(clicks, impressions int64, position float64) store.ClickPeriod {
+		return store.ClickPeriod{Clicks: clicks, Impressions: impressions, Position: &position}
+	}
+	before := at(1000, 20000, 4)
+	for _, c := range []struct {
+		now  store.ClickPeriod
+		want Why
+	}{
+		{store.ClickPeriod{}, Gone}, {at(5, 900, 3), Gone}, {at(400, 21000, 9), Lower}, {at(400, 9000, 4.4), Rarer}, {at(400, 19000, 4.2), Ignored}, {at(0, 15000, 4), Ignored},
+	} {
+		if got := why(before, c.now); got != c.want {
+			t.Errorf("%+v is %s, want %s", c.now, got, c.want)
+		}
 	}
 }

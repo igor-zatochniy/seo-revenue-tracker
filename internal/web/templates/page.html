@@ -12,6 +12,17 @@
   <div><dt>{{if $.CRM}}{{$.T "deals"}}{{else}}{{$.T "orders"}}{{end}}</dt><dd><strong>{{$.Num .PageTotal.Orders}}</strong></dd></div>
   <div><dt>{{$.T "revenue"}}</dt><dd><strong>{{$.Money .PageTotal.Cents}}</strong></dd></div>
 </dl>
+{{with .Drop}}
+<section>
+  <h2>{{$.T "drops"}}</h2>
+  <p>{{$.T "drop page" $.ClicksDates ($.N .Now.Clicks "click") ($.Num .Expected) ($.Swing .Swing)}}</p>
+  <p>{{template "look" ($.Look .)}}</p>
+  <div class="scroll"><table class="numbers">
+    <thead><tr><th scope="col">{{$.T "drop weeks"}}</th><th scope="col">{{$.T "clicks"}}</th><th scope="col">{{$.T "impressions"}}</th><th scope="col">{{$.T "position"}}</th></tr></thead>
+    <tbody>{{range $.DropWeeks .}}<tr><th scope="row">{{.Dates}}{{with .Note}} <small>{{.}}</small>{{end}}</th><td>{{$.Num .Clicks}}</td><td>{{$.Num .Impressions}}</td><td>{{with .Position}}{{$.One .}}{{else}}—{{end}}</td></tr>{{end}}</tbody>
+  </table></div>
+</section>
+{{end}}
 {{if $.Value.ByMoney}}
 <section>
   <h2>{{$.T "how value"}}</h2>

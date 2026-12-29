@@ -18,6 +18,18 @@
 </section>
 {{if and (not .Value.ByMoney) .Pages}}<p class="hint">{{if and (not .CRM) (not .Site.Analytics)}}{{.T "no analytics"}}{{else if not .CRM}}{{.T "no orders"}}{{end}}</p>{{end}}
 
+{{if or .Drops .SiteDrop}}
+<section>
+  <h2>{{.T "drops"}}</h2>
+  {{with .SiteDrop}}<p class="verdict bad">{{$.WholeSite .}}</p>{{end}}
+  {{if .Drops}}<p class="muted">{{.T "drops text" .ClicksDates}}</p>
+  {{template "drops" (.DropRows false)}}
+  {{with .DropRows true}}<details class="table"><summary>{{$.T "more affected" ($.Num (len .Rows))}}</summary>{{template "drops" .}}</details>{{end}}{{end}}
+</section>
+{{else if and .ClicksCompared .Pages}}
+<section><p class="muted">{{.T "drops none" .ClicksDates}}</p></section>
+{{end}}
+
 {{if .First}}
 <section>
   <div class="row"><h2>{{.T "fix first"}}</h2><a href="/sites/{{.Site.ID}}/fixes">{{.T "all fixes"}}</a></div>
@@ -50,3 +62,13 @@
 {{end}}
 {{end}}
 {{end}}
+{{define "drops"}}<div class="scroll"><table class="drops">
+  <thead><tr><th scope="col">{{.T "page"}}</th><th scope="col" class="num">{{.T "clicks"}}</th><th scope="col" class="num">{{.T "drops change"}}</th>{{if .Value.ByMoney}}<th scope="col" class="num">{{.T "drops worth"}}</th>{{end}}<th scope="col">{{.T "drops first"}}</th></tr></thead>
+  <tbody>{{range .Rows}}<tr>
+    <th scope="row"><a href="/sites/{{$.Site.ID}}/pages/{{.ID}}">{{.Path}}</a></th>
+    <td class="num">{{$.T "instead" ($.Num .Now.Clicks) ($.Num .Expected)}}</td>
+    <td class="num"><strong class="bad">{{$.Change .}}</strong></td>
+    {{if $.Value.ByMoney}}<td class="num worth" data-head="{{$.T "drops worth"}}">{{$.Money .Lost}}</td>{{end}}
+    <td class="look">{{template "look" ($.Look .)}}</td>
+  </tr>{{end}}</tbody>
+</table></div>{{end}}

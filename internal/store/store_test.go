@@ -463,3 +463,39 @@ func TestRuns(t *testing.T) {
 		t.Errorf("%+v, %v", months, err)
 	}
 }
+
+func TestClickPeriods(t *testing.T) {
+	s, ctx := storetest.Open(t), t.Context()
+	site := addSite(t, s, nil)
+	id := pageIDs(t, s, site.ID, "https://demo.example/a/", "https://demo.example/b/")
+	last := date("2026-12-26")
+	for ago := range 60 { // two whole periods and four days of the third
+		if ago == 30 {
+			continue // a day that did not load
+		}
+		rows := []store.SearchRow{{Page: id[0], Clicks: 3, Impressions: 100, Position: 4}, {Page: id[1], Clicks: 1, Impressions: 10, Position: 8}}
+		if ago == 0 {
+			rows[0] = store.SearchRow{Page: id[0], Clicks: 3, Impressions: 300, Position: 12}
+		}
+		check(t, s.SaveSearchDay(ctx, site.ID, last.AddDate(0, 0, -ago), store.SearchTotal{Clicks: 4, Impressions: 110}, rows))
+	}
+	list, days, err := s.ClickPeriods(ctx, site.ID, last, 17, 50)
+	check(t, err)
+	if days[0] != 28 || days[1] != 27 || days[2] != 4 || days[3] != 0 {
+		t.Errorf("days %v", days)
+	}
+	// The second page has too few clicks for a row of its own, but the site counts it.
+	if len(list) != 6 || list[0].Page != 0 || list[0].Clicks != 28*4 || list[1].Clicks != 27*4 || list[2].Clicks != 16 || list[0].Position != nil {
+		t.Fatalf("%+v", list)
+	}
+	page := list[3]
+	if page.Page != id[0] || page.Period != 0 || page.Clicks != 28*3 || page.Impressions != 3000 || page.Position == nil || *page.Position < 4.799 || *page.Position > 4.801 || list[4].Clicks != 27*3 {
+		t.Errorf("%+v, position %v", page, page.Position)
+	}
+	// Without the last day, the periods move.
+	list, days, err = s.ClickPeriods(ctx, site.ID, last.AddDate(0, 0, -1), 2, 1)
+	check(t, err)
+	if len(days) != 2 || days[0] != 28 || days[1] != 27 || len(list) != 6 {
+		t.Errorf("days %v, %d rows", days, len(list))
+	}
+}

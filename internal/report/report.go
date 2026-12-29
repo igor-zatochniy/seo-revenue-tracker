@@ -27,6 +27,7 @@ type Page struct {
 	value.Worth
 	Group  string // the section in lists
 	Issues []string
+	Drop   *ClickDrop // nil while clicks are as usual
 }
 
 // Section is a group of pages.
@@ -74,6 +75,12 @@ type Report struct {
 	Before    store.Sums
 	YearAgo   *store.Sums
 	Fell      bool
+
+	// Clicks of the last four weeks against the usual ones.
+	ClicksPeriod   store.Period
+	ClicksCompared bool         // there is enough data for that
+	Drops          []*ClickDrop // valuable pages, the most expensive drop first
+	SiteDrop       *value.ClickDrop
 
 	Audit  *store.Audit
 	Fixes  []*Fix // by money
@@ -127,7 +134,10 @@ func Build(ctx context.Context, s *store.Store, site store.Site) (*Report, error
 			return nil, err
 		}
 	}
-	return r, r.audit(ctx, s)
+	if err := r.audit(ctx, s); err != nil {
+		return nil, err
+	}
+	return r, r.clicks(ctx, s)
 }
 
 func add(sum *store.Sums, t store.PageTotal) {
