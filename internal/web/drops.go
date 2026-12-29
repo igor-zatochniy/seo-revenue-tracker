@@ -41,6 +41,9 @@ func (v view) round(share float64) string { return v.Num(math.Round(100*share)) 
 // Change is how much the clicks of a page fell: −48%.
 func (v view) Change(d *report.ClickDrop) string { return "−" + v.round(d.Share()) }
 
+// Hatches are the fills of what is missing or not over yet.
+func (v view) Hatches() []string { return []string{"gone", "part", "band"} }
+
 // Swing is the usual change of clicks: 12%.
 func (v view) Swing(share float64) string { return v.round(share) }
 

@@ -5,7 +5,7 @@
 {{if .Parts}}
 <section>
   <h2>{{.T "check money"}}</h2>
-  <svg class="parts" width="100%" height="8" aria-hidden="true">{{range .Parts}}<rect class="{{.Class}}" x="{{.X}}" width="{{.Width}}" height="8"/>{{end}}</svg>
+  <div class="bleed"><svg class="parts" width="100%" height="150" aria-hidden="true">{{range .Parts}}{{if gt .Share 0.0}}<svg x="{{.X}}" width="{{.Width}}" height="150"><rect class="{{.Class}}" width="100%" height="150"/>{{if ge .Share 0.08}}<text class="{{.Class}}" x="14" y="16" dy=".9em">{{$.Pct .Share}}</text>{{end}}</svg>{{end}}{{end}}</svg></div>
   <div class="scroll"><table class="sums">
     <thead><tr><th scope="col"><span class="visually-hidden">{{.T "check money"}}</span></th><th scope="col" class="num">{{.T "orders"}}</th><th scope="col" class="num">{{.T "revenue"}}</th><th scope="col" class="num">{{.T "share"}}</th></tr></thead>
     <tbody>{{range .Parts}}<tr><th scope="row"><span class="swatch {{.Class}}"></span>{{.Name}}{{with .Why}}<small>{{.}}</small>{{end}}</th><td class="num">{{$.Num .Orders}}</td><td class="num">{{$.Money .Cents}}</td><td class="num">{{$.Pct .Share}}</td></tr>{{end}}</tbody>

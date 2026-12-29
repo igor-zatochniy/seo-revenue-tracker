@@ -84,6 +84,7 @@ func New(config Config) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(static)))
 	mux.HandleFunc("GET /{$}", s.home)
+	mux.HandleFunc("GET "+readyPath, func(http.ResponseWriter, *http.Request) {})
 	mux.HandleFunc("POST /language", s.language)
 	mux.HandleFunc("GET /sites/{site}", s.site(s.summary))
 	mux.HandleFunc("GET /sites/{site}/pages", s.site(s.pages))

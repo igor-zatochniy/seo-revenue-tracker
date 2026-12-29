@@ -1,40 +1,73 @@
 {{define "title"}}{{.Site.Name}}{{end}}
 {{define "content"}}
-<header class="head">
-  <div><h1>{{.Site.Name}}</h1>{{with .Fresh}}<p class="muted">{{.}}</p>{{end}}</div>
-  {{template "load" .}}
-</header>
 {{template "trouble" .}}
 {{if and .Period.Empty (not .CRM)}}
+<header class="head"><h1>{{.Site.Name}}</h1>{{template "load" .}}</header>
 <section class="blank"><h2>{{.T "no data"}}</h2><p>{{if .Busy}}{{.T "no data text"}}{{else}}{{.T "no data search"}}{{end}}</p></section>
 {{else}}
-<section class="hero">
-  {{if .Hero}}<p class="hero-label">{{.HeroLabel}}</p>
-  <p class="hero-value">{{.Hero}}</p>
-  <p class="verdict{{if .Alarm}} bad{{end}}">{{.Verdict}}</p>
-  {{with .Worst}}<p class="verdict bad">{{.}}</p>{{end}}
-  {{else}}<p class="verdict">{{.Later}}{{if .CRM}} <a href="/sites/{{.Site.ID}}/leads">{{.T "leads"}}</a>{{end}}</p>{{end}}
+<section class="hero" data-intro="{{.Site.ID}}">
+  <div class="hero-top"><h1><span class="visually-hidden">{{.Site.Name}}. </span>{{if .Hero}}{{.HeroLabel}}{{else}}{{.Site.Name}}{{end}}</h1><span class="muted">{{.Fresh}}</span>{{template "load" .}}</div>
+  {{if .Hero}}
+  <div class="hero-main">
+    <p class="hero-value {{.Size .Hero}}"{{with .Gauge}} data-from="{{.From}}" data-to="{{.To}}"{{end}}>{{template "sum" (.Split .Hero)}}</p>
+    <div class="hero-words"><p>{{.Verdict}}</p>{{with .Worst}}<p class="bad">{{.}}</p>{{end}}</div>
+  </div>
+  {{with .Gauge}}{{template "gauge" .}}{{end}}
+  {{else}}<p class="lead">{{.Later}}{{if .CRM}} <a href="/sites/{{.Site.ID}}/leads">{{.T "leads"}}</a>{{end}}</p>{{end}}
   {{if .Tiles}}<dl class="tiles">{{range .Tiles}}<div><dt>{{.Label}}</dt><dd><strong>{{.Value}}</strong>{{with .Note}}<span>{{.}}</span>{{end}}</dd></div>{{end}}</dl>{{end}}
 </section>
 {{if and (not .Value.ByMoney) .Pages}}<p class="hint">{{if and (not .CRM) (not .Site.Analytics)}}{{.T "no analytics"}}{{else if not .CRM}}{{.T "no orders"}}{{end}}</p>{{end}}
 
+{{with .Spectrum}}
+<section class="spectrum">
+  <div class="split"><h2>{{if ge (len $.Pages) 10}}{{$.T "half title" ($.N $.Half "of pages") ($.Num (len $.Pages))}}{{else}}{{$.T "beams title"}}{{end}}</h2><p class="muted">{{$.T "beams text"}}</p></div>
+  <div class="bleed tips">
+    <svg class="beams" width="100%" height="340" role="group" aria-label="{{$.T "where value"}}">
+      {{range $i, $b := .Beams}}<a href="/sites/{{$.Site.ID}}/pages/{{.ID}}"{{if ge $i 5}} tabindex="-1"{{end}} aria-label="{{.Path}}: {{.Worth}}{{with .Note}}, {{.}}{{end}}" class="beam b{{.Tone}}{{if .Fell}} fell{{end}}{{if .Lit}} lit{{end}} {{.Label}}" data-name="{{.Path}}" data-text="{{.Worth}}" data-lines="{{.Note}}">
+        <svg x="{{.X}}" width="{{.Width}}" height="340">
+          <rect class="slot" width="100%" height="340"/>
+          <rect class="light" y="{{.Dark}}" width="100%" height="{{.Light}}"/>
+          {{if .Fell}}{{with .Hatch}}<rect class="hatched" y="150" width="100%" height="{{.}}"/>{{end}}<rect class="was" width="100%" height="340"/><rect class="edge" x=".5" y=".5" width="100%" height="339" pathLength="1"/>{{end}}
+          {{if .Label}}<g class="words" transform="translate(0 {{.LabelY}})">{{if ne .Label "tall"}}<text class="name" y="34">{{range $k, $line := .Lines}}<tspan x="18"{{if $k}} dy="20"{{end}}>{{$line}}</tspan>{{end}}</text>
+          <text class="worth" x="18" y="{{if eq (len .Lines) 2}}58{{else}}38{{end}}" dy="1em">{{.Worth}}</text>
+          {{with .Note}}<text class="note" x="18" y="{{if eq (len $b.Lines) 2}}122{{else}}118{{end}}">{{.}}</text>{{end}}{{end}}{{if ne .Label "broad"}}<svg x="50%" overflow="visible"><text class="along" transform="translate(-5 18) rotate(90)">{{range .Lines}}{{.}}{{end}}<tspan dx="10">{{.Worth}}</tspan></text></svg>{{end}}</g>{{end}}
+        </svg></a>{{end}}
+      <rect class="tail" x="{{.TailX}}" width="{{.Tail}}" height="340"/>
+    </svg>
+    <svg class="beams rows" width="100%" height="{{.RowsHeight}}" role="group" aria-label="{{$.T "where value"}}">
+      {{range .Rows}}<a href="/sites/{{$.Site.ID}}/pages/{{.ID}}" class="beam b{{.Tone}}{{if .Fell}} fell{{end}}{{if .RowLit}} lit{{end}}">
+        <rect class="slot" y="{{.RowY}}" width="100%" height="{{.RowHeight}}"/><rect class="light" y="{{.RowY}}" width="{{.LightWidth}}" height="{{.RowHeight}}"/>
+        {{if .Fell}}<rect class="edge" x="-1%" y="{{.RowY}}" width="102%" height="{{.RowHeight}}"/>{{end}}
+        <text class="name" x="20" y="{{.RowText}}">{{range .Lines}}{{.}}{{end}}</text><text class="sum" x="100%" dx="-20" y="{{.RowText}}" text-anchor="end">{{.Worth}}</text></a>{{end}}
+    </svg>
+  </div>
+  <div class="split small"><span>{{.Top}}</span><span class="muted">{{.Rest}}</span></div>
+</section>
+{{end}}
+
+<div class="duo">
 {{if or .Drops .SiteDrop}}
 <section>
   <h2>{{.T "drops"}}</h2>
-  {{with .SiteDrop}}<p class="verdict bad">{{$.WholeSite .}}</p>{{end}}
+  {{with .SiteDrop}}<p class="lead bad">{{$.WholeSite .}}</p>{{end}}
   {{if .Drops}}<p class="muted">{{.T "drops text" .ClicksDates}}</p>
-  {{template "drops" (.DropRows false)}}
-  {{with .DropRows true}}<details class="table"><summary>{{$.T "more affected" ($.Num (len .Rows))}}</summary>{{template "drops" .}}</details>{{end}}{{end}}
+  {{with .DropRows false}}<div class="cards">{{range .Rows}}
+    <article class="card">
+      <div class="card-top"><h3><a href="/sites/{{$.Site.ID}}/pages/{{.ID}}">{{.Path}}</a></h3><span class="muted">{{$.T "instead" ($.N .Now.Clicks "click") ($.Num .Expected)}}</span></div>
+      <p class="card-main"><strong class="bad">{{$.Change .}}</strong>{{if $.Value.ByMoney}}<span>{{$.T "drops worth"}} {{$.Money .Lost}}</span>{{end}}</p>
+      {{with $.Look .}}{{if .Link}}<a class="card-look" href="{{.Link}}"><span>{{.Text}}</span>{{template "arrow"}}</a>{{else}}<p class="card-look">{{.Text}}</p>{{end}}{{end}}
+    </article>{{end}}</div>{{end}}
+  {{with .DropRows true}}<details class="more"><summary>{{$.T "more affected" ($.Num (len .Rows))}}</summary>{{template "drops" .}}</details>{{end}}{{end}}
 </section>
 {{else if and .ClicksCompared .Pages}}
-<section><p class="muted">{{.T "drops none" .ClicksDates}}</p></section>
+<section><h2>{{.T "clicks"}}</h2><p class="muted">{{.T "drops none" .ClicksDates}}</p></section>
 {{end}}
 
 {{if .First}}
 <section>
   <div class="row"><h2>{{.T "fix first"}}</h2><a href="/sites/{{.Site.ID}}/fixes">{{.T "all fixes"}}</a></div>
   <ol class="first">
-    {{range .First}}<li><a href="/sites/{{$.Site.ID}}/fixes#{{.Code}}"><span class="place">{{.PlaceByMoney}}</span><span class="what">{{$.Kind .Kind .Title}}</span><span class="worth">{{if .Issue.WholeSite}}<span class="muted">{{$.T "whole site"}}</span>{{else}}<strong>{{$.Worth .Month}}</strong> {{$.T "a month on" ($.N .WithData "of pages")}}{{end}}</span></a></li>{{end}}
+    {{range .First}}<li><a href="/sites/{{$.Site.ID}}/fixes#{{.Code}}"><span class="place">{{.PlaceByMoney}}</span><span class="what">{{$.Kind .Kind .Title}}</span><span class="worth">{{if .Issue.WholeSite}}<small>{{$.T "whole site"}}</small>{{else}}<strong>{{$.Worth .Month}}</strong><small>{{$.T "a month on" ($.N .WithData "of pages")}}</small>{{end}}</span></a></li>{{end}}
   </ol>
 </section>
 {{end}}
@@ -42,33 +75,31 @@
 {{with .Chart}}
 <section>
   {{template "chart" .}}
-  <details class="table"><summary>{{$.T "as table"}}</summary>{{template "chart table" ($.With .)}}</details>
+  <details class="more"><summary>{{$.T "as table"}}</summary>{{template "chart table" ($.With .)}}</details>
 </section>
 {{end}}
 
 {{if .Sections}}
 <section>
   <h2>{{.T "where value"}}</h2>
-  <p class="muted">{{.T "where value text"}} {{.T "half" (.N .Half "of pages") (.Num (len .Pages))}}</p>
   <div class="scroll"><table class="sections">
-    <thead><tr><th scope="col">{{.T "section"}}</th><th scope="col" class="num">{{.T "pages"}}</th><th scope="col" class="num">{{.ValueHead}}</th><th scope="col" class="wide">{{.T "share"}}</th></tr></thead>
+    <thead><tr><th scope="col">{{.T "section"}}</th><th scope="col" class="num">{{.T "pages"}}</th><th scope="col" class="num">{{.ValueHead}}</th><th scope="col" class="num">{{.T "share"}}</th></tr></thead>
     <tbody>{{range .Sections}}<tr>
-      <th scope="row"><a href="/sites/{{$.Site.ID}}/pages?in={{.Name}}">{{$.SectionName .Name}}</a>{{if .Fell}} <span class="badge bad">{{$.T "section fell" ($.Num .OrdersNow) ($.Num .OrdersBefore)}}</span>{{end}}</th>
+      <th scope="row"><a href="/sites/{{$.Site.ID}}/pages?in={{.Name}}">{{$.SectionName .Name}}</a>{{if .Fell}}<small class="bad">{{$.T "section fell" ($.Num .OrdersNow) ($.Num .OrdersBefore)}}</small>{{end}}</th>
       <td class="num">{{$.Num .Pages}}</td><td class="num">{{$.Worth .Month}}</td>
-      <td class="wide"><span class="meter"><svg width="100%" height="8" aria-hidden="true"><rect class="track" width="100%" height="8" rx="4"/><rect class="fill" width="{{$.Width .Share}}" height="8" rx="4"/></svg><span>{{$.Pct .Share}}</span></span></td>
+      <td class="num share">{{$.Pct .Share}}<svg width="100%" height="3" aria-hidden="true"><rect class="track" width="100%" height="3"/><rect class="fill" width="{{$.Width .Share}}" height="3"/></svg></td>
     </tr>{{end}}</tbody>
   </table></div>
 </section>
 {{end}}
+</div>
 {{end}}
 {{end}}
 {{define "drops"}}<div class="scroll"><table class="drops">
-  <thead><tr><th scope="col">{{.T "page"}}</th><th scope="col" class="num">{{.T "clicks"}}</th><th scope="col" class="num">{{.T "drops change"}}</th>{{if .Value.ByMoney}}<th scope="col" class="num">{{.T "drops worth"}}</th>{{end}}<th scope="col">{{.T "drops first"}}</th></tr></thead>
+  <thead><tr><th scope="col">{{.T "page"}}</th><th scope="col" class="num">{{.T "clicks"}}</th><th scope="col" class="num">{{.T "drops change"}}</th></tr></thead>
   <tbody>{{range .Rows}}<tr>
-    <th scope="row"><a href="/sites/{{$.Site.ID}}/pages/{{.ID}}">{{.Path}}</a></th>
+    <th scope="row"><a href="/sites/{{$.Site.ID}}/pages/{{.ID}}">{{.Path}}</a><small>{{template "look" ($.Look .)}}</small></th>
     <td class="num">{{$.T "instead" ($.Num .Now.Clicks) ($.Num .Expected)}}</td>
     <td class="num"><strong class="bad">{{$.Change .}}</strong></td>
-    {{if $.Value.ByMoney}}<td class="num worth" data-head="{{$.T "drops worth"}}">{{$.Money .Lost}}</td>{{end}}
-    <td class="look">{{template "look" ($.Look .)}}</td>
   </tr>{{end}}</tbody>
 </table></div>{{end}}

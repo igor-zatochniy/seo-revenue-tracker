@@ -37,6 +37,14 @@ type Settings struct {
 	AuditorToken   string `json:"auditor_token,omitempty"`
 	// KeepClicks stops the program from giving clicks and values to SEO Auditor.
 	KeepClicks bool `json:"keep_clicks,omitempty"`
+	// Window is where the window of the program stood the last time.
+	Window *Placement `json:"window,omitempty"`
+}
+
+// Placement is a place on the screen, in pixels.
+type Placement struct {
+	Left, Top, Right, Bottom int32
+	Maximized                bool
 }
 
 // Home is the folder with everything that belongs to the user.
@@ -182,6 +190,9 @@ func (h *Home) Listen() (net.Listener, error) {
 	}
 	return nil, fmt.Errorf("ports %d to %d are all taken", first, first+19)
 }
+
+// Log opens the journal of the program.
+func (h *Home) Log() (*os.File, error) { return openLog(h.Path("logs", "program.log")) }
 
 func address(port int) string { return net.JoinHostPort("127.0.0.1", strconv.Itoa(port)) }
 

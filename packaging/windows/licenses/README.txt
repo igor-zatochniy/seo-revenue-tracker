@@ -23,4 +23,4 @@ Source code of gettext: https://www.gnu.org/software/gettext/
 
 The licenses of the Go libraries in the program itself are in the folder go.
 
-The IBM Plex fonts: SIL Open Font License 1.1, IBM Plex.txt
+The fonts Geologica and Inter: SIL Open Font License 1.1, Geologica.txt and Inter.txt

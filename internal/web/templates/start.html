@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="{{.Code}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SEO Revenue Tracker</title>
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/fonts.css">
+  <link rel="stylesheet" href="/static/tracker.css">
+  <script src="/static/start.js" defer></script>
+</head>
+<body class="start">
+<main>
+  <h1><span>Revenue</span> <span>Tracker</span></h1>
+  <p id="step" role="status">{{.T .Step}}</p>
+</main>
+<svg class="dawn" viewBox="0 0 240 100" preserveAspectRatio="none" role="progressbar" aria-label="{{.T "starting"}}">{{range $i, $_ := .Beams}}<rect class="ray" height="100"/>{{end}}</svg>
+</body>
+</html>

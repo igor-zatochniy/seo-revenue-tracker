@@ -161,7 +161,7 @@ func TestDemoInBothLanguages(t *testing.T) {
 	for _, address := range screens {
 		p.open(address)
 	}
-	p.sees(p.open("/"), "What to fix first", "In /bags/ orders fell", "Clicks fell more than usual", "0 instead of ", "SEO Auditor: The page is closed for Google (noindex)", "The position went from ")
+	p.sees(p.open("/"), "What to fix first", "In /bags/ orders fell", "Clicks fell more than usual", "0 clicks instead of ", "Half of the value of the site is on ", "SEO Auditor: The page is closed for Google (noindex)", "The position went from ")
 	p.sees(p.open("/sites/1/pages"), "clicks −100%")
 	p.sees(p.open("/sites/2"), "no valuable page fell clearly below its usual clicks")
 	p.sees(p.send("/language", url.Values{"here": {"/sites/1/fixes"}}), `lang="uk"`, "Сторінку закрито від індексації Google", "№ 10 за часткою сторінок")

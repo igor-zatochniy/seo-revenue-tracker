@@ -109,16 +109,17 @@ jobs:
       - name: Install packaging tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends binutils-mingw-w64-x86-64 zip unzip
+          sudo apt-get install -y --no-install-recommends nsis binutils-mingw-w64-x86-64 zip unzip
 
-      - name: Build the archive
+      - name: Build the installer and the archive
         run: bash packaging/windows/build.sh
 
-      - name: Keep the archive
+      - name: Keep them
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: seo-revenue-tracker-windows
           path: |
+            dist/SEO-Revenue-Tracker-*-setup.exe
             dist/SEO-Revenue-Tracker-*.zip
             dist/SHA256SUMS.txt
           if-no-files-found: error
@@ -144,7 +145,7 @@ jobs:
           go-version: ${{ env.GO_VERSION }}
           cache: true
 
-      - name: Get the archive
+      - name: Get the installer and the archive
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: seo-revenue-tracker-windows
@@ -185,12 +186,26 @@ jobs:
           for _ in 1 2; do
             start
             curl -fsSL -o page.html "${address}/"
-            grep 'class="hero-value"' page.html
+            grep 'class="hero-value' page.html
             curl -fsS -o /dev/null "${address}/sites/1/fixes"
             # The worst way to stop: no goodbye at all.
             taskkill //F //IM 'SEO Revenue Tracker.exe'
             sleep 2
           done
+          ./'SEO Revenue Tracker.exe' quit
+          test "$(./'SEO Revenue Tracker.exe' version | cat)" = "$(tr -d '\r' < "${OLDPWD}/packaging/windows/version.txt")"
+
+      - name: Install it, open its windows, install it again, and remove it
+        shell: pwsh
+        run: ./packaging/windows/installer_test.ps1 -Installer (Get-Item dist/SEO-Revenue-Tracker-*-setup.exe) -Pictures "$PWD/pictures"
+
+      - name: Keep the pictures of the windows
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-pictures
+          path: pictures
+          if-no-files-found: ignore
 
   release:
     name: Publish the release
@@ -204,7 +219,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Get the archive that was tested
+      - name: Get the files that were tested
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: seo-revenue-tracker-windows
@@ -222,4 +237,4 @@ jobs:
             gh release create "${TAG}" --repo "${GITHUB_REPOSITORY}" --verify-tag --generate-notes
           fi
           gh release upload "${TAG}" --repo "${GITHUB_REPOSITORY}" --clobber \
-            dist/SEO-Revenue-Tracker-*.zip dist/SHA256SUMS.txt
+            dist/SEO-Revenue-Tracker-* dist/SHA256SUMS.txt

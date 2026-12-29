@@ -90,6 +90,7 @@ type tile struct{ Label, Value, Note string }
 type summaryPage struct {
 	numbers
 	Hero, HeroLabel string
+	Gauge           *gauge
 	Verdict         string
 	Alarm           bool
 	Worst           string // the section that fell the most
@@ -136,9 +137,11 @@ func (s *server) shopSummary(p *summaryPage) {
 	earlier := func(text string) string { return p.T("before", text) }
 	p.Alarm = p.Fell
 	if !p.Value.ByMoney {
+		p.Gauge = p.gauge(before.Clicks, now.Clicks, func(n int64) string { return p.Num(n) }, 1, false, p.T("gauge weeks"))
 		p.Hero, p.HeroLabel = p.Num(now.Clicks), p.T("hero clicks", period)
 		p.Verdict = p.T("verdict more", p.N(before.Clicks, "click"))
 	} else {
+		p.Gauge = p.gauge(before.Cents, now.Cents, func(n int64) string { return p.Money(n) }, 100, p.Fell, p.T("gauge weeks"))
 		p.Hero, p.HeroLabel = p.Money(now.Cents), p.T("hero money", period)
 		was := p.Money(before.Cents)
 		switch {
@@ -195,6 +198,7 @@ func (s *server) companySummary(r *http.Request, p *summaryPage) error {
 	now, before := groups.Total.Now, groups.Total.Before
 	p.Hero, p.HeroLabel = p.Money(now.Cents), p.T("hero leads", p.Between(groups.Now), p.N(groups.Window, "day"))
 	p.Verdict, p.Alarm = p.dealsVerdict(before.Sales, now.Sales), groups.Fell
+	p.Gauge = p.gauge(before.Cents, now.Cents, func(n int64) string { return p.Money(n) }, 100, groups.Fell, p.T("gauge group"))
 	earlier := func(text string) string { return p.T("before", text) }
 	p.Tiles = []tile{
 		{p.T("tile deals"), p.Num(now.Sales), earlier(p.Num(before.Sales))},
@@ -256,9 +260,9 @@ func (s *server) monthly(r *http.Request, n numbers) (*Chart, error) {
 		columns = append(columns, c)
 	}
 	if byMoney {
-		return draw("months", n.T("chart money"), n.T("revenue"), []string{n.T("orders"), n.T("clicks")}, columns, func(v float64) string { return n.Money(v) }), nil
+		return draw("months", n.T("chart money"), n.T("revenue"), []string{n.T("orders"), n.T("clicks")}, columns), nil
 	}
-	return draw("months", n.T("chart clicks"), n.T("clicks"), nil, columns, func(v float64) string { return n.Num(v) }), nil
+	return draw("months", n.T("chart clicks"), n.T("clicks"), nil, columns), nil
 }
 
 // yearUnder writes the year under January and under the first month, unless
@@ -397,6 +401,7 @@ type pagePage struct {
 	Total    *report.Page
 	Clicks   *Chart
 	Earned   *Chart
+	Position *curve
 	Months   []store.PageMonth
 	Problems []pageProblem
 }
@@ -432,10 +437,11 @@ func (s *server) page(w http.ResponseWriter, r *http.Request, v view) error {
 		c.Value, c.Text, c.Lines = float64(m.Cents), n.Money(m.Cents), []string{n.N(m.Orders, "order")}
 		earned = append(earned, c)
 	}
-	p.Clicks = draw("clicks", n.T("page clicks"), n.T("clicks"), nil, clicks, func(v float64) string { return n.Num(v) })
+	p.Clicks = draw("clicks", n.T("page clicks"), n.T("clicks"), nil, clicks)
 	if !n.CRM() {
-		p.Earned = draw("money", n.T("page money"), n.T("revenue"), []string{n.T("orders")}, earned, func(v float64) string { return n.Money(v) })
+		p.Earned = draw("money", n.T("page money"), n.T("revenue"), []string{n.T("orders")}, earned)
 	}
+	p.Position = n.curve(p.Months, p.Total != nil && p.Total.Drop != nil && p.Total.Drop.Why == report.Lower)
 	if n.Audit != nil {
 		codes, err := s.Store.PageIssues(r.Context(), v.Site.ID, page.ID)
 		if err != nil {

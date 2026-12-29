@@ -4,13 +4,15 @@
 
 A site audit gives a list of a hundred mistakes and no answer to the first question: which one costs money? SEO Revenue Tracker takes clicks from Search Console and orders from GA4, counts what every page brings from Google in an ordinary month, and puts the findings of [SEO Auditor](https://github.com/igor-zatochniy/seo-auditor) in the order of that money.
 
-![The summary of a shop: revenue from Google, the section where orders fell, and valuable pages that lost clicks](docs/summary.png)
+![The summary of a shop. Revenue from Google runs down from $21,562 to $12,800. Below, every page is a beam of light as wide as the money it brings, and the pages that lost their visitors go dark](docs/summary.gif)
 
 It runs on your own computer. The data goes from Google straight to a database beside the program and nowhere else.
 
 ## Try it without Google
 
-**Windows.** Download the archive from the [latest release](https://github.com/igor-zatochniy/seo-revenue-tracker/releases/latest), unpack it, and start `Demo.cmd`. PostgreSQL is inside, there is nothing to install. The program is not signed, so Windows may show "Windows protected your PC": press **More info**, then **Run anyway**.
+**Windows.** Download `SEO-Revenue-Tracker-…-setup.exe` from the [latest release](https://github.com/igor-zatochniy/seo-revenue-tracker/releases/latest) and start it. It needs no rights of an administrator and brings everything along, PostgreSQL included. The demo is in the Start menu. The installer is not signed, so Windows may show "Windows protected your PC": press **More info**, then **Run anyway**.
+
+The zip from the same page is for those who do not want to install anything: unpack it and start `Demo.cmd`.
 
 **Linux and macOS.** You need Go 1.26 and PostgreSQL 15 or newer, installed but not configured:
 
@@ -25,6 +27,8 @@ The demo shows a shop and a B2B company with made-up numbers. It keeps its data 
 ## What it shows
 
 **Summary.** Revenue from Google for the last four weeks and whether a drop can be told from chance. Ten orders instead of fourteen mean nothing, and the program says so. It looks at every section on its own, because a fall in one of them hides easily behind the others.
+
+Below that, every page is a beam of light. It is as wide as the money the page brings in an ordinary month, and as high as the part of the expected clicks that came this time. So a dark beam is a page that lost its visitors.
 
 Orders of a single page are too few to notice that something broke, and clicks are not. So the summary also lists valuable pages that lost clicks: how many are missing, what they usually bring, and where to look first. That is a problem from the audit that closes the page or what Google itself shows: a worse position, fewer impressions, or fewer clicks from the same place. [How it decides](#when-a-fall-of-clicks-is-a-signal) is below.
 
@@ -44,14 +48,14 @@ The interface is in English and Ukrainian.
 
 ## Connect a site
 
-Start the program without `demo` and follow the screen **Connection**:
+Start the program itself, not the demo, and follow the screen **Connection**:
 
 1. **A key to Google.** Create a free project in Google Cloud, enable three APIs, and download the file of a client of the type *Desktop app*. The screen has the links. It takes about ten minutes, once.
 2. **Sign in to Google.** The program asks for two permissions, both only for reading: Search Console and GA4.
 3. **Choose a site.** The program finds the GA4 property that fits. The first load takes 16 months of clicks and a few minutes.
 4. **SEO Auditor.** If it is installed on the same computer, the program finds it. Otherwise enter its address and access key. The two help each other: SEO Auditor learns which pages have visitors and finds those that are closed, and from schema version 57 on it can also show its own plan by money. Earlier versions work, too, without that.
 
-New days load by themselves while the program runs. To do it by a scheduler, run `tracker sync`.
+New days load by themselves while the program runs. To do it by a scheduler, run `tracker sync` (on Windows, `"SEO Revenue Tracker.exe" sync`).
 
 For a B2B site, see [Files from the CRM](docs/crm-files.md) and [The entry page in the CRM](docs/entry-page.md).
 
@@ -131,7 +135,7 @@ go test ./...                                  # tests with a database are skipp
 export TRACKER_TEST_DATABASE="postgres://…"    # an empty database for the rest of them
 go test -race ./...
 node --test script/entry-page.test.js
-bash packaging/windows/build.sh                   # the Windows archive, on Linux
+bash packaging/windows/build.sh                   # the Windows installer and zip, on Linux
 ```
 
 | Folder | What is there |
@@ -143,6 +147,7 @@ bash packaging/windows/build.sh                   # the Windows archive, on Linu
 | `internal/store`, `internal/report` | PostgreSQL and the reports |
 | `internal/web` | the interface: Go templates and a little JavaScript, no build step |
 | `internal/local` | the data folder and the private PostgreSQL |
+| `internal/desktop` | the window of the Windows app |
 
 ## License
 

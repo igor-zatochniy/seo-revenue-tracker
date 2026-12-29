@@ -5,56 +5,59 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{block "title" .}}SEO Revenue Tracker{{end}}</title>
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="/static/fonts/geologica-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/fonts.css">
   <link rel="stylesheet" href="/static/tracker.css">
-  <script src="/static/tracker.js" defer></script>
+  <script src="/static/tracker.js" defer blocking="render"></script>
 </head>
 <body>
-<aside class="side">
-  <a class="brand" href="/"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><rect x="1" y="16" width="6" height="7" rx="2.2" fill="#a9d3ff"/><rect x="9" y="9" width="6" height="14" rx="2.2" fill="#a9d3ff"/><rect x="17" y="9" width="6" height="14" rx="2.2" fill="#a9d3ff"/><rect x="17" y="1" width="6" height="6" rx="2.2" fill="#edcd8f"/></svg><span>Revenue Tracker</span></a>
-  <nav aria-label="{{.T "sites"}}">
-    {{- $id := .Site.ID}}{{range .Sites}}
-    <a class="site" href="/sites/{{.ID}}"{{if eq .ID $id}} aria-current="true"{{end}}><span>{{.Name}}</span></a>
-    {{- if eq .ID $id}}
-    <div class="screens">
-      <a href="/sites/{{.ID}}"{{if eq $.Screen "summary"}} aria-current="page"{{end}}>{{$.T "summary"}}</a>
-      <a href="/sites/{{.ID}}/pages"{{if eq $.Screen "pages"}} aria-current="page"{{end}}>{{$.T "pages"}}</a>
-      <a href="/sites/{{.ID}}/fixes"{{if eq $.Screen "fixes"}} aria-current="page"{{end}}>{{$.T "fixes"}}</a>
-      {{- if eq .Money "crm"}}
-      <a href="/sites/{{.ID}}/leads"{{if eq $.Screen "leads"}} aria-current="page"{{end}}>{{$.T "leads"}}</a>{{end}}
-      <a href="/sites/{{.ID}}/check"{{if eq $.Screen "check"}} aria-current="page"{{end}}>{{$.T "check"}}</a>
-      <a href="/sites/{{.ID}}/settings"{{if eq $.Screen "settings"}} aria-current="page"{{end}}>{{$.T "settings"}}</a>
-    </div>
-    {{- end}}{{end}}
-  </nav>
+<svg class="patterns" width="0" height="0" aria-hidden="true"><defs>
+  {{range $name := .Hatches}}
+  <pattern id="hatch-{{$name}}" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(25)"><path class="hatch-{{$name}}" d="M4 0v8"/></pattern>{{end}}
+  <linearGradient id="tail"><stop class="tail-from"/><stop class="tail-to" offset="1"/></linearGradient>
+</defs></svg>
+<header class="top{{if eq .Site.Money "crm"}} many{{end}}">
+  <a class="brand" href="/"><svg width="30" height="24" viewBox="0 0 30 24" aria-hidden="true"><rect class="b1" width="12" height="24"/><rect class="b6" x="14" width="6" height="24"/><rect class="out" x="22" y="12" width="3.4" height="12"/><rect class="b6" x="27.4" width="1.8" height="24"/></svg><span>Revenue Tracker</span></a>
+  {{- $id := .Site.ID}}{{if .Sites}}
+  <details class="sites"><summary><span>{{if $id}}{{.Site.Name}}{{else}}{{.T "sites"}}{{end}}</span><svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></summary>
+    <nav aria-label="{{.T "sites"}}">{{range .Sites}}<a href="/sites/{{.ID}}"{{if eq .ID $id}} aria-current="true"{{end}}>{{.Name}}</a>{{end}}</nav>
+  </details>{{end}}
+  {{- if $id}}
+  <nav class="screens" aria-label="{{.T "menu"}}">
+    <a href="/sites/{{$id}}"{{if eq .Screen "summary"}} aria-current="page"{{end}}>{{.T "summary"}}{{if eq .Screen "summary"}}<i></i>{{end}}</a>
+    <a href="/sites/{{$id}}/pages"{{if eq .Screen "pages"}} aria-current="page"{{end}}>{{.T "pages"}}{{if eq .Screen "pages"}}<i></i>{{end}}</a>
+    <a href="/sites/{{$id}}/fixes"{{if eq .Screen "fixes"}} aria-current="page"{{end}}>{{.T "fixes"}}{{if eq .Screen "fixes"}}<i></i>{{end}}</a>
+    {{- if eq .Site.Money "crm"}}
+    <a href="/sites/{{$id}}/leads"{{if eq .Screen "leads"}} aria-current="page"{{end}}>{{.T "leads"}}{{if eq .Screen "leads"}}<i></i>{{end}}</a>{{end}}
+    <a href="/sites/{{$id}}/check"{{if eq .Screen "check"}} aria-current="page"{{end}}>{{.T "check"}}{{if eq .Screen "check"}}<i></i>{{end}}</a>
+    <a href="/sites/{{$id}}/settings"{{if eq .Screen "settings"}} aria-current="page"{{end}}>{{.T "settings"}}{{if eq .Screen "settings"}}<i></i>{{end}}</a>
+  </nav>{{end}}
   <div class="tools">
-    {{- if not .Demo}}
-    <a href="/connect"{{if eq .Screen "connect"}} aria-current="page"{{end}}>{{.T "connect"}}</a>{{end}}
-    <form method="post" action="/language"><input type="hidden" name="here" value="{{.Here}}"><button type="submit">{{.T "language"}}</button></form>
+    {{- if .Demo}}<span class="demo">{{.T "demo short"}}</span>{{else}}
+    <a href="/connect"{{if eq .Screen "connect"}} aria-current="page"{{end}}>{{.T "connect"}}{{if eq .Screen "connect"}}<i></i>{{end}}</a>{{end}}
+    <form method="post" action="/language"><input type="hidden" name="here" value="{{.Here}}"><button type="submit" class="quiet">{{.T "language"}}</button></form>
   </div>
-</aside>
+</header>
 <main>
-  {{- if .Demo}}<p class="demo">{{.T "demo"}}</p>{{end}}
   {{- if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
   {{- if .Alert}}<p class="alert" role="alert">{{.Alert}}</p>{{end}}
   {{template "content" .}}
 </main>
+{{if .Demo}}<footer>{{.T "demo"}}</footer>{{end}}
 </body>
 </html>
 
-{{define "chart"}}<figure class="chart">
+{{define "chart"}}<figure class="chart" id="chart-{{.ID}}">
   <figcaption>{{.Title}}</figcaption>
-  <div class="chart-box">
-    <svg class="axis" width="100%" height="{{.Total}}" aria-hidden="true">{{range .Ticks}}<text x="100%" y="{{.Y}}" dy="4" text-anchor="end">{{.Text}}</text>{{end}}</svg>
+  <div class="tips">
     <svg class="plot" width="100%" height="{{.Total}}" role="group" aria-label="{{.Title}}">
-      {{range .Ticks}}<line x1="0" x2="100%" y1="{{.Y}}" y2="{{.Y}}"/>{{end}}
       {{- $c := .}}{{range $i, $column := .Columns}}
-      <g class="column{{if .Part}} part{{end}}" tabindex="0" role="img" aria-label="{{.Name}}: {{.Text}}{{range .Lines}}, {{.}}{{end}}" data-name="{{.Name}}" data-text="{{.Text}}" data-lines="{{range $k, $line := .Lines}}{{if $k}}|{{end}}{{$line}}{{end}}">
-        <rect class="slot" x="{{.X}}" y="0" width="{{.Width}}" height="{{$c.Plot}}"/>
-        <svg x="0" y="0" width="100%" height="{{$c.Plot}}"><rect class="bar" x="{{.Middle}}" y="{{.Y}}" width="24" height="{{.Height}}" rx="4"/></svg>
-        {{- if eq $i $c.Best}}<text class="best" x="{{.Middle}}" y="{{.Above}}" text-anchor="middle">{{.Text}}</text>{{end}}
+      <g class="column{{if .Part}} part{{end}}{{if eq $i $c.Best}} best{{end}}" tabindex="0" role="img" aria-label="{{.Name}}: {{.Text}}{{range .Lines}}, {{.}}{{end}}" data-name="{{.Name}}" data-text="{{.Text}}" data-lines="{{range $k, $line := .Lines}}{{if $k}}|{{end}}{{$line}}{{end}}">
+        <rect class="slot" x="{{.X}}" y="0" width="{{.Width}}" height="{{$c.Floor}}"/>
+        <rect class="bar" x="{{.BarX}}" y="{{.Y}}" width="{{.BarWidth}}" height="{{.Height}}"/>
+        {{- if eq $i $c.Best}}<text class="figure" x="{{.Middle}}" y="{{.Above}}" text-anchor="{{$c.Anchor $i}}">{{.Text}}</text>{{end}}
         <text class="label" x="{{.Middle}}" y="{{$c.Labels}}" text-anchor="middle">{{.Label}}</text>
-        {{- if .Year}}<text class="year" x="{{.Middle}}" y="{{$c.Years}}" text-anchor="middle">{{.Year}}</text>{{end}}
+        {{- if .Year}}<text class="label" x="{{.Middle}}" y="{{$c.Years}}" text-anchor="middle">{{.Year}}</text>{{end}}
       </g>{{end}}
     </svg>
   </div>
@@ -62,6 +65,13 @@
 
 {{define "chart table"}}<div class="scroll"><table class="numbers"><thead><tr><th scope="col">{{$.Page.T "month"}}</th><th scope="col">{{.Chart.Head}}</th>{{range .Chart.Heads}}<th scope="col">{{.}}</th>{{end}}</tr></thead>
 <tbody>{{range .Chart.Columns}}<tr><th scope="row">{{.Name}}{{if .Part}} <small>{{$.Page.T "part of month"}}</small>{{end}}</th><td>{{.Text}}</td>{{range .Lines}}<td>{{.}}</td>{{end}}</tr>{{end}}</tbody></table></div>{{end}}
+
+{{define "sum"}}{{range .}}{{if .Sign}}<span class="sign">{{.Text}}</span>{{else}}<span class="digits">{{.Text}}</span>{{end}}{{end}}{{end}}
+
+{{define "gauge"}}<svg class="gauge{{if .Alarm}} alarm{{end}}{{if .More}} more{{end}}" width="100%" height="14" aria-hidden="true"><rect class="there" width="{{.Now}}" height="14"/><rect class="gone" x="{{.Now}}" y=".5" width="{{.Gone}}" height="13"/></svg>
+  <p class="gauge-text">{{with .Bad}}<span class="bad">{{.}}</span> {{end}}{{.Text}}</p>{{end}}
+
+{{define "arrow"}}<svg class="arrow" width="18" height="12" viewBox="0 0 18 12" aria-hidden="true"><path d="M0 6h16M11 1l5 5-5 5"/></svg>{{end}}
 
 {{define "look"}}{{if .Link}}<a href="{{.Link}}">{{.Text}}</a>{{else}}{{.Text}}{{end}}{{end}}
 
