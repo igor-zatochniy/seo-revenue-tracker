@@ -16,7 +16,7 @@
   <pattern id="hatch-{{$name}}" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(25)"><path class="hatch-{{$name}}" d="M4 0v8"/></pattern>{{end}}
   <linearGradient id="tail"><stop class="tail-from"/><stop class="tail-to" offset="1"/></linearGradient>
 </defs></svg>
-<header class="top">
+<header class="top{{if eq .Site.Money "crm"}} many{{end}}">
   <a class="brand" href="/"><svg width="30" height="24" viewBox="0 0 30 24" aria-hidden="true"><rect class="b1" width="12" height="24"/><rect class="b6" x="14" width="6" height="24"/><rect class="out" x="22" y="12" width="3.4" height="12"/><rect class="b6" x="27.4" width="1.8" height="24"/></svg><span>Revenue Tracker</span></a>
   {{- $id := .Site.ID}}{{if .Sites}}
   <details class="sites"><summary><span>{{if $id}}{{.Site.Name}}{{else}}{{.T "sites"}}{{end}}</span><svg width="10" height="6" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg></summary>

@@ -111,9 +111,15 @@ func versionOf(ctx context.Context, bin string) int {
 	return version
 }
 
+// IsNew says that the first start still has to make the database.
+func (d *Database) IsNew() bool {
+	_, err := os.Stat(filepath.Join(d.data, "PG_VERSION"))
+	return errors.Is(err, fs.ErrNotExist)
+}
+
 // Start runs the database and gives its address.
 func (d *Database) Start(ctx context.Context) (string, error) {
-	if _, err := os.Stat(filepath.Join(d.data, "PG_VERSION")); errors.Is(err, fs.ErrNotExist) {
+	if d.IsNew() {
 		if err := d.create(ctx); err != nil {
 			return "", fmt.Errorf("create the database: %w", err)
 		}

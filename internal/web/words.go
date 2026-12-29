@@ -153,6 +153,13 @@ var words = map[string][2]string{
 	"groups no until":    {"Say up to which day the payments are complete, and the program will find groups of leads that all had time to pay.", "Вкажіть, до якого дня внесено всі платежі, і програма знайде групи заявок, які вже мали час на оплату."},
 	"groups no leads":    {"Load leads, deals, and payments from your CRM.", "Завантажте заявки, угоди й платежі зі своєї CRM."},
 
+	// The start of the program
+	"starting":       {"The program is starting", "Програма запускається"},
+	"start":          {"Starting the program…", "Запускаємо програму…"},
+	"start first":    {"The first start: making the database. This takes up to a minute…", "Перший запуск: створюємо базу даних. Це триває до хвилини…"},
+	"start database": {"Opening the database…", "Відкриваємо базу даних…"},
+	"start demo":     {"Making the demo data…", "Готуємо демодані…"},
+
 	// Pages
 	"pages text":    {"Clicks, orders, and revenue are for %s. Value is for an ordinary month.", "Кліки, замовлення й виручка — за %s. Цінність — за звичайний місяць."},
 	"page":          {"Page", "Сторінка"},

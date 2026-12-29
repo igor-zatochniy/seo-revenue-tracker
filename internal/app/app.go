@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -20,39 +21,48 @@ import (
 	"github.com/igor-zatochniy/seo-revenue-tracker/internal/web"
 )
 
-// Options say what to run.
-type Options struct {
-	Demo    bool
-	Browser bool      // open the browser
-	Out     io.Writer // where to talk to the person
+// Host is the place where the program runs: a terminal or a window.
+type Host struct {
+	Say    func(step string)            // what happens before the pages can open
+	Listen func() (net.Listener, error) // the port for the pages, when they can
+	Ready  func(address string)
 }
 
-// open prepares the data folder and the database. The function that comes back
-// closes both.
-func open(ctx context.Context, isDemo bool, out io.Writer) (*local.Home, *store.Store, func(), error) {
+// Claim opens the data folder. The demo has a folder of its own and never sees
+// the real data.
+func Claim(isDemo bool) (*local.Home, error) {
+	dir, err := Dir(isDemo)
+	if err != nil {
+		return nil, err
+	}
+	return local.Open(dir)
+}
+
+// Dir is the data folder.
+func Dir(isDemo bool) (string, error) {
 	dir, err := local.Dir()
-	if err != nil {
-		return nil, nil, nil, err
+	if err == nil && isDemo {
+		dir = filepath.Join(dir, "demo")
 	}
+	return dir, err
+}
+
+// open starts the database. The function that comes back stops it.
+func open(ctx context.Context, home *local.Home, isDemo bool, say func(string)) (*store.Store, func(), error) {
 	schema := store.MainSchema
-	if isDemo { // the demo has a folder of its own and never sees the real data
-		dir, schema = filepath.Join(dir, "demo"), store.DemoSchema
-	}
-	home, err := local.Open(dir)
-	if err != nil {
-		return home, nil, nil, err
+	if isDemo {
+		schema = store.DemoSchema
 	}
 	address, stop := os.Getenv("DATABASE_URL"), func() {}
 	if address == "" {
 		database, err := home.Database(ctx)
 		if err != nil {
-			home.Close()
-			return nil, nil, nil, fmt.Errorf("%w. Install it, or start one with \"docker compose up -d\" and set DATABASE_URL, see README", err)
+			return nil, nil, fmt.Errorf("%w. Install it, or start one with \"docker compose up -d\" and set DATABASE_URL, see README", err)
 		}
-		_, _ = fmt.Fprintln(out, "Starting the database...")
-		if address, err = database.Start(ctx); err != nil {
-			home.Close()
-			return nil, nil, nil, err
+		if database.IsNew() {
+			say(web.StepFirst)
+		} else {
+			say(web.StepDatabase)
 		}
 		stop = func() {
 			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
@@ -61,27 +71,29 @@ func open(ctx context.Context, isDemo bool, out io.Writer) (*local.Home, *store.
 				slog.Error("Stop the database", "error", err)
 			}
 		}
+		if address, err = database.Start(ctx); err != nil {
+			stop() // it may be half way
+			return nil, nil, err
+		}
 	}
 	s, err := store.Open(ctx, address, schema)
 	if err != nil {
 		stop()
-		home.Close()
-		return nil, nil, nil, err
+		return nil, nil, err
 	}
-	return home, s, func() {
+	return s, func() {
 		s.Close()
 		stop()
-		home.Close()
 	}, nil
 }
 
-// Serve runs the interface until the context ends.
-func Serve(ctx context.Context, options Options) error {
-	home, s, done, err := open(ctx, options.Demo, options.Out)
+// Serve runs the interface in a terminal until the context ends.
+func Serve(ctx context.Context, isDemo, browser bool, out io.Writer) error {
+	home, err := Claim(isDemo)
 	if errors.Is(err, local.ErrRunning) && home.Settings().Port != 0 {
 		address := fmt.Sprintf("http://127.0.0.1:%d", home.Settings().Port)
-		_, _ = fmt.Fprintln(options.Out, "The program is running already:", address)
-		if options.Browser {
+		_, _ = fmt.Fprintln(out, "The program is running already:", address)
+		if browser {
 			return local.Browse(address)
 		}
 		return nil
@@ -89,12 +101,34 @@ func Serve(ctx context.Context, options Options) error {
 	if err != nil {
 		return err
 	}
+	defer home.Close()
+	return Run(ctx, home, isDemo, Host{
+		Say:    func(step string) { _, _ = fmt.Fprintln(out, web.StepText(step)) },
+		Listen: home.Listen,
+		Ready: func(address string) {
+			_, _ = fmt.Fprintf(out, "\nSEO Revenue Tracker: %s\nKeep this window open. To stop the program, close it or press Ctrl+C.\n\n", address)
+			if browser {
+				if err := local.Browse(address); err != nil {
+					slog.Warn("Open the browser yourself", "address", address, "error", err)
+				}
+			}
+		},
+	})
+}
+
+// Run prepares the data and shows the pages until the context ends. Then it
+// stops everything that it started.
+func Run(ctx context.Context, home *local.Home, isDemo bool, host Host) error {
+	s, done, err := open(ctx, home, isDemo, host.Say)
+	if err != nil {
+		return err
+	}
 	defer done()
 
-	config := web.Config{Store: s, Demo: options.Demo}
+	config := web.Config{Store: s, Demo: isDemo}
 	background := func() {}
-	if options.Demo {
-		_, _ = fmt.Fprintln(options.Out, "Making the demo data...")
+	if isDemo {
+		host.Say(web.StepDemo)
 		if err := s.Reset(ctx); err != nil {
 			return err
 		}
@@ -121,20 +155,14 @@ func Serve(ctx context.Context, options Options) error {
 	}
 	defer func() { background() }()
 
-	listener, err := home.Listen()
+	listener, err := host.Listen()
 	if err != nil {
 		return err
 	}
 	server := &http.Server{Handler: web.New(config), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	failed := make(chan error, 1)
 	go func() { failed <- server.Serve(listener) }()
-	address := "http://" + listener.Addr().String()
-	_, _ = fmt.Fprintf(options.Out, "\nSEO Revenue Tracker: %s\nKeep this window open. To stop the program, close it or press Ctrl+C.\n\n", address)
-	if options.Browser {
-		if err := local.Browse(address); err != nil {
-			slog.Warn("Open the browser yourself", "address", address, "error", err)
-		}
-	}
+	host.Ready("http://" + listener.Addr().String())
 	select {
 	case err := <-failed:
 		return err
@@ -150,10 +178,15 @@ func Serve(ctx context.Context, options Options) error {
 
 // Sync loads new days for all sites once. It is for a scheduler.
 func Sync(ctx context.Context, out io.Writer) error {
-	home, s, done, err := open(ctx, false, out)
+	home, err := Claim(false)
 	if errors.Is(err, local.ErrRunning) {
 		return errors.New("the program is open and loads new days by itself")
 	}
+	if err != nil {
+		return err
+	}
+	defer home.Close()
+	s, done, err := open(ctx, home, false, func(step string) { _, _ = fmt.Fprintln(out, web.StepText(step)) })
 	if err != nil {
 		return err
 	}
