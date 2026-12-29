@@ -197,6 +197,39 @@ func (s *Store) SectionOrders(ctx context.Context, site int32, p Period) (map[st
 	return found, err
 }
 
+// ClickPeriod is what Google gave a page in four weeks.
+type ClickPeriod struct {
+	Page        int32 // 0 is the whole site
+	Period      int   // 0 is the latest one
+	Clicks      int64
+	Impressions int64
+	Position    *float64
+}
+
+// ClickPeriods adds up clicks by periods of four weeks back from the given day.
+// Every period has the total of the site, and pages with at least the given
+// clicks in one of the three periods before the latest have their own rows. The
+// second result tells how many days of each period are loaded.
+func (s *Store) ClickPeriods(ctx context.Context, site int32, last time.Time, periods int, least float64) ([]ClickPeriod, []int, error) {
+	days := make([]int, periods)
+	rows, _ := s.pool.Query(ctx, `SELECT ($2::date - day) / 28, count(*) FROM site_days
+		WHERE site_id=$1 AND clicks IS NOT NULL AND day <= $2 AND day > $2::date - 28 * $3::integer GROUP BY 1`, site, last, periods)
+	var period, loaded int
+	if _, err := pgx.ForEachRow(rows, []any{&period, &loaded}, func() error { days[period] = loaded; return nil }); err != nil {
+		return nil, nil, err
+	}
+	rows, _ = s.pool.Query(ctx, `WITH periods AS MATERIALIZED (
+			SELECT page_id, ($2::date - day) / 28 AS period, sum(clicks) AS clicks, sum(impressions) AS impressions,
+				(sum(position::float8 * impressions) / nullif(sum(impressions), 0))::float8 AS position
+			FROM search_days WHERE site_id=$1 AND day <= $2 AND day > $2::date - 28 * $3::integer GROUP BY 1, 2)
+		SELECT 0, period, sum(clicks)::bigint, sum(impressions)::bigint, NULL::float8 FROM periods GROUP BY period
+		UNION ALL
+		SELECT * FROM periods WHERE page_id IN (SELECT page_id FROM periods WHERE period BETWEEN 1 AND 3 AND clicks >= $4)
+		ORDER BY 1, 2`, site, last, periods, least)
+	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[ClickPeriod])
+	return list, days, err
+}
+
 // Unlinked is the money that GA4 gave without a page.
 func (s *Store) Unlinked(ctx context.Context, site int32, p Period) (Sums, error) {
 	var x Sums

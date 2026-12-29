@@ -63,6 +63,8 @@
 {{define "chart table"}}<div class="scroll"><table class="numbers"><thead><tr><th scope="col">{{$.Page.T "month"}}</th><th scope="col">{{.Chart.Head}}</th>{{range .Chart.Heads}}<th scope="col">{{.}}</th>{{end}}</tr></thead>
 <tbody>{{range .Chart.Columns}}<tr><th scope="row">{{.Name}}{{if .Part}} <small>{{$.Page.T "part of month"}}</small>{{end}}</th><td>{{.Text}}</td>{{range .Lines}}<td>{{.}}</td>{{end}}</tr>{{end}}</tbody></table></div>{{end}}
 
+{{define "look"}}{{if .Link}}<a href="{{.Link}}">{{.Text}}</a>{{else}}{{.Text}}{{end}}{{end}}
+
 {{define "trouble"}}{{range .Trouble}}<p class="alert" role="alert">{{.}}</p>{{end}}{{end}}
 
 {{define "load"}}{{if not .Demo}}<div class="load">

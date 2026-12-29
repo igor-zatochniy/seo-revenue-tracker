@@ -33,6 +33,8 @@ const (
 	bestSeller = "/shoes/leather-ankle-boots/"
 	closedFor  = 63 // days ago the best seller was closed for Google
 	brokenFor  = 30 // days ago the bags began to sell worse
+	slipped    = "/shoes/"
+	slippedFor = 33 // days ago this page went down in Google
 )
 
 type product struct {
@@ -168,12 +170,16 @@ func fillShop(ctx context.Context, s *store.Store, today time.Time) error {
 					mean = 0
 				}
 			}
-			clicks := poisson(r, mean)
+			lower := 0.0
 			seen := poisson(r, mean*24+p.clicks*0.4)
+			if p.path == slipped && ago <= slippedFor { // shown as often, but further down
+				mean, lower = mean*0.4, 4.6
+			}
+			clicks := poisson(r, mean)
 			if mean == 0 || seen == 0 {
 				continue
 			}
-			row := store.SearchRow{Page: p.id, Clicks: int32(clicks), Impressions: int32(max(seen, clicks)), Position: float32(3 + 40/(4+p.clicks) + r.Float64())}
+			row := store.SearchRow{Page: p.id, Clicks: int32(clicks), Impressions: int32(max(seen, clicks)), Position: float32(3 + 40/(4+p.clicks) + r.Float64() + lower)}
 			if !day.Before(brandSince) {
 				brand := int32(min(clicks, poisson(r, mean*p.brand)))
 				row.Brand = &brand
