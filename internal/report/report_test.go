@@ -1,0 +1,152 @@
+package report
+
+import (
+	"math"
+	"testing"
+	"time"
+
+	"github.com/igor-zatochniy/seo-revenue-tracker/internal/crm"
+	"github.com/igor-zatochniy/seo-revenue-tracker/internal/demo"
+	"github.com/igor-zatochniy/seo-revenue-tracker/internal/store"
+	"github.com/igor-zatochniy/seo-revenue-tracker/internal/store/storetest"
+)
+
+func sites(t *testing.T) (*store.Store, store.Site, store.Site) {
+	t.Helper()
+	s := storetest.Open(t)
+	if err := demo.Fill(t.Context(), s, time.Date(2026, 12, 28, 15, 0, 0, 0, time.UTC)); err != nil {
+		t.Fatal(err)
+	}
+	list, err := s.Sites(t.Context())
+	if err != nil || len(list) != 2 {
+		t.Fatalf("%d sites, %v", len(list), err)
+	}
+	return s, list[1], list[0]
+}
+
+func TestShop(t *testing.T) {
+	s, shop, _ := sites(t)
+	r, err := Build(t.Context(), s, shop)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Every cent of GA4 has a place.
+	if lost := r.Lost(); lost.Cents != 0 || lost.Orders != 0 || r.WithClicks.Cents+r.WithoutClick.Cents+r.Unlinked.Cents != r.Total.Cents || r.Total.Cents == 0 {
+		t.Errorf("lost %+v of %+v", lost, r.Total)
+	}
+	if r.WithoutClick.Cents == 0 || r.Unlinked.Cents == 0 {
+		t.Error("the demo should have money without clicks and without a page")
+	}
+	// Every fix can be checked by hand: its money is the sum over its pages, and
+	// its points are the weight times the share.
+	if len(r.Fixes) != 10 || len(r.Review) != 1 || r.Fixes[0].Code != "noindex" {
+		t.Fatalf("%d fixes, %d to review, first %s", len(r.Fixes), len(r.Review), r.Fixes[0].Code)
+	}
+	for i, f := range r.Fixes {
+		if f.PlaceByMoney != i+1 {
+			t.Errorf("%s: place %d in line %d", f.Code, f.PlaceByMoney, i+1)
+		}
+		if f.Issue.WholeSite {
+			continue
+		}
+		money := 0.0
+		for _, page := range r.Affected(f) {
+			money += page.Month
+		}
+		if math.Abs(money-f.Month) > 0.01 || math.Abs(f.MoneyPoints-f.Fix.Weight*money/r.Value.Month) > 1e-9 {
+			t.Errorf("%s: %.2f and %.2f, points %.4f", f.Code, money, f.Month, f.MoneyPoints)
+		}
+	}
+	fell := map[string]bool{}
+	share := 0.0
+	for _, section := range r.Sections {
+		fell[section.Name] = section.Fell
+		share += section.Share
+	}
+	if !fell["/bags/"] || fell["/accessories/"] || fell["/blog/"] || math.Abs(share-1) > 1e-9 {
+		t.Errorf("%+v", r.Sections)
+	}
+	if half := r.Half(); half < 5 || half > 60 {
+		t.Errorf("half of the value is on %d pages", half)
+	}
+	if brand, known := r.BrandShare(); !known || brand < 0.05 || brand > 0.4 {
+		t.Errorf("%.2f of clicks are about the brand, %v", brand, known)
+	}
+	if r.NowPeriod.Days() != 28 || r.Now.Days != 28 || r.Before.Days != 28 || r.YearAgo == nil {
+		t.Errorf("%+v %+v %+v", r.NowPeriod, r.Now, r.YearAgo)
+	}
+}
+
+func TestCompany(t *testing.T) {
+	s, _, company := sites(t)
+	g, _, err := LastGroups(t.Context(), s, company, 60, nil)
+	if err != nil || g == nil {
+		t.Fatalf("%+v, %v", g, err)
+	}
+	// The table of the specification.
+	if len(g.Rows) != 4 || g.Linked.Now.Cents != 1430000 || g.Linked.Before.Cents != 1730000 || g.Total.Now.Cents != 1550000 || g.Linked.Now.Clicks != 14540 || g.Linked.Now.Leads != 60 || g.Linked.Now.Sales != 11 {
+		t.Errorf("%+v\n%+v", g.Total, g.Linked)
+	}
+	if g.Rows[0].Path != "/erp/" || g.Rows[0].Now.Cents != 900000 || g.Rows[0].Before.Cents != 1200000 || g.Fell {
+		t.Errorf("%+v, fell %v: 12 deals after 14 are only chance", g.Rows[0], g.Fell)
+	}
+	short, _, err := LastGroups(t.Context(), s, company, 30, &g.Now.To)
+	if err != nil || short.Now != g.Now || short.Linked.Now.Cents != 830000 {
+		t.Errorf("%+v, %v", short, err)
+	}
+	r, err := Build(t.Context(), s, company)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Pages) != 3 || r.Pages[0].Path != "/erp/" || !r.Value.ByMoney || r.Pages[0].Leads == 0 {
+		t.Errorf("%d pages, %+v", len(r.Pages), r.Pages)
+	}
+	if r.Fixes[0].Code != "canonical_conflict" && r.Fixes[0].Code != "slow_response" {
+		t.Errorf("first %s", r.Fixes[0].Code)
+	}
+	// A shorter register closes earlier groups only.
+	until := g.Before.To
+	if err := s.SetPaymentsUntil(t.Context(), company.ID, until); err != nil {
+		t.Fatal(err)
+	}
+	company.PaymentsUntil = &until
+	if g, _, err := LastGroups(t.Context(), s, company, 60, nil); err != nil || g == nil || !g.Now.To.AddDate(0, 0, 60).Equal(until) {
+		t.Errorf("%+v, %v", g, err)
+	}
+}
+
+func TestEmptySite(t *testing.T) {
+	s := storetest.Open(t)
+	id, err := s.AddSite(t.Context(), store.Site{Name: "new.example", Origin: "https://new.example", Currency: "USD", TimeZone: "UTC", Money: store.MoneyGA4, WindowDays: 60})
+	if err != nil {
+		t.Fatal(err)
+	}
+	site, err := s.Site(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := Build(t.Context(), s, site)
+	if err != nil || !r.Period.Empty() || len(r.Pages) != 0 || r.Half() != 0 {
+		t.Errorf("%+v, %v", r, err)
+	}
+	if g, ready, err := LastGroups(t.Context(), s, site, 60, nil); g != nil || ready != nil || err != nil {
+		t.Errorf("%v %v %v", g, ready, err)
+	}
+	// Leads begin on 11 January, as in the plan: the first group with 60 days to
+	// pay closes on 8 April, and the second one on 6 May.
+	until := time.Date(2027, 4, 30, 0, 0, 0, 0, time.UTC)
+	site.PaymentsUntil = &until
+	at := time.Date(2027, 1, 11, 10, 0, 0, 0, time.UTC)
+	if _, err := s.Import(t.Context(), site, []*crm.File{{Kind: crm.Leads, Leads: []crm.Lead{{Key: "1", Created: at, Source: "google", Medium: "organic", Updated: at}}}}, true, false); err != nil {
+		t.Fatal(err)
+	}
+	g, ready, err := LastGroups(t.Context(), s, site, 60, nil)
+	if g != nil || err != nil || ready == nil || ready.Format(time.DateOnly) != "2027-05-06" {
+		t.Errorf("%v %v %v", g, ready, err)
+	}
+	enough := ready.AddDate(0, 0, 0)
+	site.PaymentsUntil = &enough
+	if g, _, err := LastGroups(t.Context(), s, site, 60, nil); err != nil || g == nil || g.Before.From.Format(time.DateOnly) != "2027-01-11" || g.Total.Before.Leads != 1 {
+		t.Errorf("%+v %v", g, err)
+	}
+}

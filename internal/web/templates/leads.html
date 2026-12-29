@@ -1,0 +1,37 @@
+{{define "title"}}{{.T "leads"}} · {{.Site.Name}}{{end}}
+{{define "content"}}
+<header class="head"><div><h1>{{.T "leads"}}</h1><p class="muted">{{.T "leads text"}}</p></div></header>
+<nav class="switch" aria-label="{{.T "time to pay"}}"><span>{{.T "time to pay"}}:</span>{{range .Windows}}<a href="/sites/{{$.Site.ID}}/leads?window={{.}}"{{if eq . $.Window}} aria-current="true"{{end}}>{{$.N . "day"}}</a>{{end}}</nav>
+{{with .Groups}}
+<section>
+  <p class="verdict{{if .Fell}} bad{{end}}">{{$.Verdict}}</p>
+  <div class="scroll"><table class="groups">
+    <thead>
+      <tr><th rowspan="2" scope="col">{{$.T "page"}}</th><th colspan="5" scope="colgroup">{{$.T "group before"}}<small>{{$.Between .Before}}</small></th><th colspan="5" scope="colgroup" class="now">{{$.T "group now"}}<small>{{$.Between .Now}}</small></th></tr>
+      <tr>{{range $.Both}}<th scope="col" class="num{{if .}} now{{end}}">{{$.T "clicks"}}</th><th scope="col" class="num">{{$.T "leads short"}}</th><th scope="col" class="num">{{$.T "qualified"}}</th><th scope="col" class="num">{{$.T "deals"}}</th><th scope="col" class="num">{{$.T "money"}}</th>{{end}}</tr>
+    </thead>
+    <tbody>{{range .Rows}}<tr><th scope="row">{{if .Page}}<a href="/sites/{{$.Site.ID}}/pages/{{.Page}}">{{.Path}}</a>{{else}}{{$.T "page unknown"}}{{end}}</th>
+      <td class="num">{{if .Page}}{{$.Num .Before.Clicks}}{{else}}—{{end}}</td><td class="num">{{$.Num .Before.Leads}}</td><td class="num">{{$.Num .Before.Qualified}}</td><td class="num">{{$.Num .Before.Sales}}</td><td class="num">{{$.Money .Before.Cents}}</td>
+      <td class="num now">{{if .Page}}{{$.Num .Now.Clicks}}{{else}}—{{end}}</td><td class="num">{{$.Num .Now.Leads}}</td><td class="num">{{$.Num .Now.Qualified}}</td><td class="num">{{$.Num .Now.Sales}}</td><td class="num"><strong>{{$.Money .Now.Cents}}</strong></td></tr>{{end}}</tbody>
+    <tfoot><tr><th scope="row">{{$.T "total"}}</th>{{with .Total}}<td class="num">{{$.Num .Before.Clicks}}</td><td class="num">{{$.Num .Before.Leads}}</td><td class="num">{{$.Num .Before.Qualified}}</td><td class="num">{{$.Num .Before.Sales}}</td><td class="num">{{$.Money .Before.Cents}}</td><td class="num now">{{$.Num .Now.Clicks}}</td><td class="num">{{$.Num .Now.Leads}}</td><td class="num">{{$.Num .Now.Qualified}}</td><td class="num">{{$.Num .Now.Sales}}</td><td class="num">{{$.Money .Now.Cents}}</td>{{end}}</tr></tfoot>
+  </table></div>
+</section>
+{{else}}<section class="blank"><p>{{.Later}}</p></section>{{end}}
+<section class="pair forms">
+  <form method="post" action="/sites/{{.Site.ID}}/files" enctype="multipart/form-data">
+    <h2>{{.T "files"}}</h2><p class="muted">{{.T "files text"}}</p>
+    <label><span class="visually-hidden">{{.T "files"}}</span><input type="file" name="files" accept=".csv,text/csv" multiple required></label>
+    <p><button type="submit" class="primary">{{.T "choose files"}}</button></p>
+    <details class="table"><summary>{{.T "files format"}}</summary>
+      <p><code>leads.csv</code><br>lead_key, created_at, source, medium, landing_url, form_path, qualified_at, updated_at</p>
+      <p><code>deals.csv</code><br>deal_key, lead_key, status, won_at, amount_minor, currency, updated_at</p>
+      <p><code>payments.csv</code><br>event_key, deal_key, kind, posted_at, amount_minor, currency</p>
+    </details>
+  </form>
+  <form method="post" action="/sites/{{.Site.ID}}/until">
+    <h2>{{.T "until"}}</h2><p class="muted">{{.T "until text"}}</p>
+    <label><span class="visually-hidden">{{.T "until"}}</span><input type="date" name="until" value="{{.Until}}" max="{{.UpTo}}" required></label>
+    <p><button type="submit">{{.T "save"}}</button></p>
+  </form>
+</section>
+{{end}}

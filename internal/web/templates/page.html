@@ -1,0 +1,43 @@
+{{define "title"}}{{.Page.Path}}{{end}}
+{{define "content"}}
+<header class="head">
+  <div><p class="muted"><a href="/sites/{{.Site.ID}}/pages">{{.T "pages"}}</a></p><h1 class="address">{{.Page.Path}}</h1></div>
+  <a class="button" href="{{.Page.URL}}" target="_blank" rel="noopener noreferrer">{{.T "open page"}}</a>
+</header>
+{{with .Total}}
+<dl class="tiles">
+  <div><dt>{{$.ValueHead}}</dt><dd><strong>{{if .PageTotal.Clicks}}{{$.Worth .Month}}{{else}}—{{end}}</strong></dd></div>
+  <div><dt>{{$.T "clicks"}}</dt><dd><strong>{{$.Num .PageTotal.Clicks}}</strong><span>{{$.Dates}}</span></dd></div>
+  {{if $.CRM}}<div><dt>{{$.T "leads short"}}</dt><dd><strong>{{$.Num .Leads}}</strong></dd></div>{{end}}
+  <div><dt>{{if $.CRM}}{{$.T "deals"}}{{else}}{{$.T "orders"}}{{end}}</dt><dd><strong>{{$.Num .PageTotal.Orders}}</strong></dd></div>
+  <div><dt>{{$.T "revenue"}}</dt><dd><strong>{{$.Money .PageTotal.Cents}}</strong></dd></div>
+</dl>
+{{if $.Value.ByMoney}}
+<section>
+  <h2>{{$.T "how value"}}</h2>
+  {{if .PageTotal.Clicks}}
+  <div class="how">
+    <div><h3>{{$.T "how click" ($.Price .PerClick)}}</h3><p>{{$.HowClick}}</p><p class="formula">({{$.Money .PageTotal.Cents}} + 3 × {{$.Money .SectionOrder}}) ÷ ({{$.Num .PageTotal.Clicks}} + 3 × {{$.Num .SectionClicks}}) = {{$.Price .PerClick}}</p></div>
+    <div><h3>{{$.T "how month" ($.N .UsualMonth "click")}}</h3><p>{{$.HowMonth}}</p><p class="formula">{{$.Price .PerClick}} × {{$.Num .UsualMonth}} = {{$.Money .Month}}</p></div>
+  </div>
+  {{else}}<p>{{$.T "how no clicks"}}</p>{{end}}
+</section>
+{{end}}
+{{end}}
+{{if or .Clicks .Earned}}
+<section class="pair">
+  {{with .Clicks}}{{template "chart" .}}{{end}}
+  {{with .Earned}}{{template "chart" .}}{{end}}
+</section>
+<details class="table"><summary>{{.T "as table"}}</summary><div class="scroll"><table class="numbers">
+  <thead><tr><th scope="col">{{.T "month"}}</th><th scope="col">{{.T "clicks"}}</th><th scope="col">{{.T "impressions"}}</th><th scope="col">{{.T "position"}}</th><th scope="col">{{.T "sessions"}}</th>{{if not .CRM}}<th scope="col">{{.T "orders"}}</th><th scope="col">{{.T "revenue"}}</th>{{end}}</tr></thead>
+  <tbody>{{range .Months}}<tr><th scope="row">{{$.Month .Start}}</th><td>{{$.Num .Clicks}}</td><td>{{$.Num .Impressions}}</td><td>{{with .Position}}{{$.One .}}{{else}}—{{end}}</td><td>{{$.Num .Sessions}}</td>{{if not $.CRM}}<td>{{$.Num .Orders}}</td><td>{{$.Money .Cents}}</td>{{end}}</tr>{{end}}</tbody>
+</table></div></details>
+{{end}}
+{{if .Audit}}
+<section>
+  <h2>{{.T "page problems"}}</h2>
+  {{if .Problems}}<ul class="plain">{{range .Problems}}<li><a href="/sites/{{$.Site.ID}}/fixes#{{.Code}}">{{$.Kind .Kind .Title}}</a></li>{{end}}</ul>{{else}}<p class="muted">{{.T "no problems"}}</p>{{end}}
+</section>
+{{end}}
+{{end}}

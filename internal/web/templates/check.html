@@ -1,0 +1,63 @@
+{{define "title"}}{{.T "check"}} · {{.Site.Name}}{{end}}
+{{define "content"}}
+<header class="head"><div><h1>{{.T "check"}}</h1>{{if not .Period.Empty}}<p class="muted">{{.T "check text" .Dates}}</p>{{end}}</div>{{template "load" .}}</header>
+{{template "trouble" .}}
+{{if .Parts}}
+<section>
+  <h2>{{.T "check money"}}</h2>
+  <svg class="parts" width="100%" height="8" aria-hidden="true">{{range .Parts}}<rect class="{{.Class}}" x="{{.X}}" width="{{.Width}}" height="8"/>{{end}}</svg>
+  <div class="scroll"><table class="sums">
+    <thead><tr><th scope="col"><span class="visually-hidden">{{.T "check money"}}</span></th><th scope="col" class="num">{{.T "orders"}}</th><th scope="col" class="num">{{.T "revenue"}}</th><th scope="col" class="num">{{.T "share"}}</th></tr></thead>
+    <tbody>{{range .Parts}}<tr><th scope="row"><span class="swatch {{.Class}}"></span>{{.Name}}{{with .Why}}<small>{{.}}</small>{{end}}</th><td class="num">{{$.Num .Orders}}</td><td class="num">{{$.Money .Cents}}</td><td class="num">{{$.Pct .Share}}</td></tr>{{end}}</tbody>
+    <tfoot><tr><th scope="row">{{.T "check total"}}</th><td class="num">{{.Num .Total.Orders}}</td><td class="num">{{.Money .Total.Cents}}</td><td class="num">{{.Pct 1.0}}</td></tr></tfoot>
+  </table></div>
+</section>
+{{end}}
+{{if .Shop}}
+<section>
+  <h2>{{.T "check shop"}}</h2><p class="muted">{{.T "check shop text"}}</p>
+  <form method="post" action="/sites/{{.Site.ID}}/shop">
+  <div class="scroll"><table class="shop">
+    <thead><tr><th scope="col">{{.T "month"}}</th><th scope="col" class="num">{{.T "shop orders"}}</th><th scope="col" class="num">{{.T "shop revenue"}}</th><th scope="col" class="num">{{.T "ga4 orders"}}</th><th scope="col" class="num">{{.T "ga4 revenue"}}</th><th scope="col" class="num">{{.T "ga4 sees"}}</th></tr></thead>
+    <tbody>{{range .Shop}}{{$key := .Start.Format "2006-01"}}<tr><th scope="row">{{$.Month .Start}}</th>
+      <td class="num"><input name="orders-{{$key}}" inputmode="numeric" autocomplete="off" aria-label="{{$.T "shop orders"}}, {{$.Month .Start}}" value="{{if .Has}}{{.Shop.Orders}}{{end}}"></td>
+      <td class="num"><input name="revenue-{{$key}}" inputmode="decimal" autocomplete="off" aria-label="{{$.T "shop revenue"}}, {{$.Month .Start}}" value="{{if .Has}}{{$.Plain .Shop.Cents}}{{end}}"></td>
+      <td class="num">{{$.Num .AllOrders}}</td><td class="num">{{$.Money .AllCents}}</td>
+      <td class="num">{{if .Shop.Orders}}<span{{if lt .Sees 0.8}} class="badge bad"{{end}}>{{$.Pct .Sees}}</span>{{else}}—{{end}}</td></tr>{{end}}</tbody>
+  </table></div>
+  <p><button type="submit">{{.T "save"}}</button></p>
+  </form>
+</section>
+{{end}}
+{{if .Register}}
+<section>
+  <h2>{{.T "register"}}</h2><p class="muted">{{.T "register text"}}</p>
+  <div class="scroll"><table class="register">
+    <thead><tr><th scope="col">{{.T "month"}}</th><th scope="col"><span class="visually-hidden">{{.T "money goes"}}</span></th><th scope="col" class="num">{{.N 2 "payment"}}</th><th scope="col" class="num">{{.T "money"}}</th><th scope="col" class="num">{{.T "total"}}</th></tr></thead>
+    <tbody>{{range .Register}}<tr{{if .First}} class="begin"{{end}}>{{if .First}}<th scope="rowgroup" rowspan="{{.Rows}}">{{$.Month .Start}}</th>{{end}}<td>{{$.T (print "place " .Name)}}</td><td class="num">{{$.Num .Events}}</td><td class="num">{{$.In .Currency .Net}}</td>{{if .First}}<td class="num" rowspan="{{.Rows}}"><strong>{{$.In .Currency .Sum}}</strong></td>{{end}}</tr>{{end}}</tbody>
+  </table></div>
+  {{range .Currencies}}<p class="hint">{{$.T "other currency" . $.Site.Currency}}</p>{{end}}
+</section>
+{{else if .CRM}}<p class="muted">{{.T "no payments"}}</p>{{end}}
+{{if not .Period.Empty}}
+<section>
+  <h2>{{.T "check clicks"}}</h2>
+  <p>{{.T "check clicks sum" (.N .ClicksTotal "click") (.Num .WithClicks.Clicks)}}</p><p class="muted">{{.T "check clicks why"}}</p>
+</section>
+{{end}}
+{{if or .Notes .Fine}}
+<section>
+  <h2>{{.T "check quality"}}</h2>
+  <ul class="plain">{{range .Notes}}<li>{{.}}</li>{{end}}{{if .Fine}}<li>{{.T "note fine"}}</li>{{end}}</ul>
+</section>
+{{end}}
+{{if .Journal}}
+<section>
+  <h2>{{.T "loads"}}</h2>
+  <div class="scroll"><table class="journal">
+    <thead><tr><th scope="col">{{.T "load source"}}</th><th scope="col">{{.T "load when"}}</th><th scope="col">{{.T "load days"}}</th><th scope="col">{{.T "load state"}}</th></tr></thead>
+    <tbody>{{range .Journal}}<tr><th scope="row">{{$.T (print "source " .Source)}}</th><td>{{$.Moment .Finished}}</td><td>{{if and .First .Last}}{{$.Day .First}} – {{$.Day .Last}}{{else}}—{{end}}</td><td>{{if .Problem}}<span class="badge bad" title="{{.Details}}">{{$.T (print "problem " .Problem) .Details}}</span>{{else}}{{$.T "load fine"}}{{end}}</td></tr>{{end}}</tbody>
+  </table></div>
+</section>
+{{end}}
+{{end}}

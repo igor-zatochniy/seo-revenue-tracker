@@ -1,0 +1,29 @@
+{{define "title"}}{{.T "pages"}} · {{.Site.Name}}{{end}}
+{{define "content"}}
+<header class="head">
+  <div><h1>{{.T "pages"}}</h1>{{if not .Period.Empty}}<p class="muted">{{.T "pages text" .Dates}}</p>{{end}}</div>
+  {{if .Top}}<div class="copy"><button type="button" data-copy="#top-addresses" data-copied="{{.T "copied"}}">{{.T "copy top"}}</button><p class="muted">{{.T "copy top text"}}</p><textarea id="top-addresses" hidden readonly>{{.Top}}</textarea></div>{{end}}
+</header>
+{{if .Period.Empty}}<section class="blank"><h2>{{.T "no data"}}</h2></section>{{else}}
+<form class="filters" method="get">
+  <label><span class="visually-hidden">{{.T "search"}}</span><input type="search" name="q" value="{{.Query}}" placeholder="{{.T "search"}}"></label>
+  <label><span class="visually-hidden">{{.T "section"}}</span><select name="in" data-submit><option value="">{{.T "all sections"}}</option>{{range .Sections}}<option value="{{.Name}}"{{if eq .Name $.In}} selected{{end}}>{{$.SectionName .Name}} ({{$.Num .Pages}})</option>{{end}}</select></label>
+  <button type="submit">{{.T "find"}}</button>
+</form>
+<div class="scroll"><table class="pages">
+  <thead><tr><th scope="col">{{.T "page"}}</th>{{range .Columns}}<th scope="col" class="num"{{if .Sorted}} aria-sort="descending"{{end}}><a href="{{.Link}}" title="{{$.T "sort by" .Name}}">{{.Name}}</a></th>{{end}}</tr></thead>
+  <tbody>{{range .Rows}}<tr>
+    <th scope="row"><a href="/sites/{{$.Site.ID}}/pages/{{.ID}}">{{.Path}}</a></th>
+    <td class="num"><strong>{{if .PageTotal.Clicks}}{{$.Worth .Month}}{{else}}—{{end}}</strong></td>
+    <td class="num">{{$.Num .PageTotal.Clicks}}</td>
+    {{if $.CRM}}<td class="num">{{$.Num .Leads}}</td>{{end}}
+    <td class="num">{{$.Num .PageTotal.Orders}}</td>
+    <td class="num">{{$.Money .PageTotal.Cents}}</td>
+    <td class="num">{{if and $.Value.ByMoney .PageTotal.Clicks}}{{$.Price .PerClick}}{{else}}—{{end}}</td>
+    {{if $.HasBrand}}<td class="num">{{$.BrandOf .}}</td>{{end}}
+    <td class="num">{{if .Issues}}{{len .Issues}}{{else}}<span class="muted">0</span>{{end}}</td>
+  </tr>{{else}}<tr><td colspan="9" class="nothing">{{.T "nothing found"}}</td></tr>{{end}}</tbody>
+</table></div>
+{{if .Of}}<nav class="pager"><span class="muted">{{.T "shown" (.Num .From) (.Num .To) (.Num .Of)}}</span><span>{{with .Back}}<a class="button" href="{{.}}">{{$.T "previous"}}</a>{{end}}{{with .Next}} <a class="button" href="{{.}}">{{$.T "next"}}</a>{{end}}</span></nav>{{end}}
+{{end}}
+{{end}}

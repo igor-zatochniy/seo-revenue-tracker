@@ -1,0 +1,52 @@
+{{define "title"}}{{.Site.Name}}{{end}}
+{{define "content"}}
+<header class="head">
+  <div><h1>{{.Site.Name}}</h1>{{with .Fresh}}<p class="muted">{{.}}</p>{{end}}</div>
+  {{template "load" .}}
+</header>
+{{template "trouble" .}}
+{{if and .Period.Empty (not .CRM)}}
+<section class="blank"><h2>{{.T "no data"}}</h2><p>{{if .Busy}}{{.T "no data text"}}{{else}}{{.T "no data search"}}{{end}}</p></section>
+{{else}}
+<section class="hero">
+  {{if .Hero}}<p class="hero-label">{{.HeroLabel}}</p>
+  <p class="hero-value">{{.Hero}}</p>
+  <p class="verdict{{if .Alarm}} bad{{end}}">{{.Verdict}}</p>
+  {{with .Worst}}<p class="verdict bad">{{.}}</p>{{end}}
+  {{else}}<p class="verdict">{{.Later}}{{if .CRM}} <a href="/sites/{{.Site.ID}}/leads">{{.T "leads"}}</a>{{end}}</p>{{end}}
+  {{if .Tiles}}<dl class="tiles">{{range .Tiles}}<div><dt>{{.Label}}</dt><dd><strong>{{.Value}}</strong>{{with .Note}}<span>{{.}}</span>{{end}}</dd></div>{{end}}</dl>{{end}}
+</section>
+{{if and (not .Value.ByMoney) .Pages}}<p class="hint">{{if and (not .CRM) (not .Site.Analytics)}}{{.T "no analytics"}}{{else if not .CRM}}{{.T "no orders"}}{{end}}</p>{{end}}
+
+{{if .First}}
+<section>
+  <div class="row"><h2>{{.T "fix first"}}</h2><a href="/sites/{{.Site.ID}}/fixes">{{.T "all fixes"}}</a></div>
+  <ol class="first">
+    {{range .First}}<li><a href="/sites/{{$.Site.ID}}/fixes#{{.Code}}"><span class="place">{{.PlaceByMoney}}</span><span class="what">{{$.Kind .Kind .Title}}</span><span class="worth">{{if .Issue.WholeSite}}<span class="muted">{{$.T "whole site"}}</span>{{else}}<strong>{{$.Worth .Month}}</strong> {{$.T "a month on" ($.N .WithData "of pages")}}{{end}}</span></a></li>{{end}}
+  </ol>
+</section>
+{{end}}
+
+{{with .Chart}}
+<section>
+  {{template "chart" .}}
+  <details class="table"><summary>{{$.T "as table"}}</summary>{{template "chart table" ($.With .)}}</details>
+</section>
+{{end}}
+
+{{if .Sections}}
+<section>
+  <h2>{{.T "where value"}}</h2>
+  <p class="muted">{{.T "where value text"}} {{.T "half" (.N .Half "of pages") (.Num (len .Pages))}}</p>
+  <div class="scroll"><table class="sections">
+    <thead><tr><th scope="col">{{.T "section"}}</th><th scope="col" class="num">{{.T "pages"}}</th><th scope="col" class="num">{{.ValueHead}}</th><th scope="col" class="wide">{{.T "share"}}</th></tr></thead>
+    <tbody>{{range .Sections}}<tr>
+      <th scope="row"><a href="/sites/{{$.Site.ID}}/pages?in={{.Name}}">{{$.SectionName .Name}}</a>{{if .Fell}} <span class="badge bad">{{$.T "section fell" ($.Num .OrdersNow) ($.Num .OrdersBefore)}}</span>{{end}}</th>
+      <td class="num">{{$.Num .Pages}}</td><td class="num">{{$.Worth .Month}}</td>
+      <td class="wide"><span class="meter"><svg width="100%" height="8" aria-hidden="true"><rect class="track" width="100%" height="8" rx="4"/><rect class="fill" width="{{$.Width .Share}}" height="8" rx="4"/></svg><span>{{$.Pct .Share}}</span></span></td>
+    </tr>{{end}}</tbody>
+  </table></div>
+</section>
+{{end}}
+{{end}}
+{{end}}

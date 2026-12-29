@@ -1,0 +1,27 @@
+1 ICON "icon.ico"
+1 24 "app.manifest"
+1 VERSIONINFO
+FILEVERSION @VERSION_NUMBERS@
+PRODUCTVERSION @VERSION_NUMBERS@
+FILEOS 0x40004
+FILETYPE 0x1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "Igor Zatochniy"
+      VALUE "FileDescription", "SEO Revenue Tracker"
+      VALUE "FileVersion", "@VERSION@"
+      VALUE "InternalName", "seo-revenue-tracker"
+      VALUE "LegalCopyright", "Copyright (c) 2026 Igor Zatochniy. MIT License"
+      VALUE "OriginalFilename", "SEO Revenue Tracker.exe"
+      VALUE "ProductName", "SEO Revenue Tracker"
+      VALUE "ProductVersion", "@VERSION@"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0409, 0x04B0
+  END
+END

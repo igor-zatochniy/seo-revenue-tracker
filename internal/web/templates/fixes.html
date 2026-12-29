@@ -1,0 +1,43 @@
+{{define "title"}}{{.T "fixes"}} · {{.Site.Name}}{{end}}
+{{define "content"}}
+<header class="head">
+  <div><h1>{{.T "fixes"}}</h1>
+  {{with .Audit}}<p class="muted">{{if .Score}}{{$.T "audit of" ($.Day .Audited) ($.ScoreText .Score)}}{{else}}{{$.T "audit plain" ($.Day .Audited)}}{{end}}</p>{{end}}</div>
+  {{if not .Demo}}<div class="actions">{{with .Auditor}}<a class="button" href="{{.}}" target="_blank" rel="noopener">{{$.T "open auditor"}}</a>{{end}}<form method="post" action="/sites/{{.Site.ID}}/audit"><button type="submit">{{.T "load audit"}}</button></form></div>{{end}}
+</header>
+{{if not .Audit}}
+<section class="blank"><h2>{{.T "no audit"}}</h2><p>{{.T "no audit text"}}</p></section>
+{{else if not .List}}
+<section class="blank"><p>{{.T "no fixes"}}</p></section>
+{{else}}
+<p class="lead">{{.T "fixes text"}} {{.T "fixes caution"}}</p>
+{{if .Audit.ClicksSent}}<p class="muted">{{.T "clicks sent" (.N .Audit.ClicksSent "for pages")}}</p>{{end}}
+<nav class="switch" aria-label="{{.T "fixes"}}"><a href="/sites/{{.Site.ID}}/fixes"{{if not .ByPages}} aria-current="true"{{end}}>{{if .Value.ByMoney}}{{.T "by money"}}{{else}}{{.T "by clicks"}}{{end}}</a><a href="/sites/{{.Site.ID}}/fixes?by=pages"{{if .ByPages}} aria-current="true"{{end}}>{{.T "by pages"}}</a></nav>
+<div class="fixes">
+{{range .List}}
+<details class="fix" id="{{.Code}}">
+  <summary>
+    <span class="place">{{.Place}}</span>
+    <span class="what"><strong>{{$.Kind .Kind .Title}}</strong><small>{{$.T (print "priority " .Priority)}} · {{if $.ByPages}}{{$.T "place money" .Other}}{{else}}{{$.T "place pages" .Other}}{{end}}</small></span>
+    <span class="worth">{{if .Issue.WholeSite}}<span class="muted">{{$.T "whole site"}}</span>{{else}}<strong>{{$.Worth .Month}}</strong><small>{{$.T "a month on" ($.N .Of "of pages")}}</small>{{end}}</span>
+    <span class="points"><strong>{{$.T "points" ($.Dec ($.PointsOf .))}}</strong><small>{{if .Issue.WholeSite}}{{$.T "whole site"}}{{else if $.ByPages}}{{$.T "points how pages" ($.Weight .Fix.Fix.Weight) ($.Pct ($.PageShare .))}}{{else}}{{$.T "points how" ($.Weight .Fix.Fix.Weight) ($.Pct .Fix.Fix.Share)}}{{end}}</small></span>
+  </summary>
+  <div class="inside">
+    {{if eq $.Lang 1}}{{with .Reason}}<p>{{.}}</p>{{end}}{{with .Issue.Fix}}<p>{{.}}</p>{{end}}{{end}}
+    {{if .Issue.WholeSite}}<p class="muted">{{$.T "points site"}}</p>{{end}}
+    {{if .Top}}<h3>{{$.T "top affected"}}</h3>
+    <table class="affected"><tbody>{{range .Top}}<tr><th scope="row"><a href="/sites/{{$.Site.ID}}/pages/{{.ID}}">{{.Path}}</a></th><td class="num">{{$.Worth .Month}}</td><td class="num muted">{{$.N .PageTotal.Clicks "click"}}</td></tr>{{end}}</tbody></table>
+    <p class="muted">{{if .More}}{{$.T "more affected" ($.Num .More)}}{{if .Silent}}. {{end}}{{end}}{{if .Silent}}{{$.T "without visitors" ($.N .Silent "page")}}{{end}}</p>
+    {{else if not .Issue.WholeSite}}<p class="muted">{{$.T "without visitors" ($.N .Silent "page")}}</p>{{end}}
+  </div>
+</details>
+{{end}}
+</div>
+{{if .Doubts}}
+<section>
+  <h2>{{.T "review"}}</h2><p class="muted">{{.T "review text"}}</p>
+  <div class="scroll"><table class="affected"><tbody>{{range .Doubts}}{{$fix := .}}{{range .Top}}<tr><th scope="row"><a href="/sites/{{$.Site.ID}}/pages/{{.ID}}">{{.Path}}</a></th><td>{{$.Kind $fix.Kind $fix.Title}}</td><td class="num">{{$.Worth .Month}}</td></tr>{{end}}{{end}}</tbody></table></div>
+</section>
+{{end}}
+{{end}}
+{{end}}

@@ -1,0 +1,24 @@
+# Built programs
+/dist/
+/tracker
+*.exe
+*.syso
+
+# Data and secrets. The program keeps them outside of the project, these lines
+# are for the case that somebody runs it from here.
+/data/
+.env
+client_secret*.json
+google.json
+settings.json
+
+# Tests
+*.test
+*.out
+*.log
+
+# Editors and systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

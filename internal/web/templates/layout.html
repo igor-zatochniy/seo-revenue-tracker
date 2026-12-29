@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="{{.Code}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{block "title" .}}SEO Revenue Tracker{{end}}</title>
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/fonts.css">
+  <link rel="stylesheet" href="/static/tracker.css">
+  <script src="/static/tracker.js" defer></script>
+</head>
+<body>
+<aside class="side">
+  <a class="brand" href="/"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><rect x="1" y="16" width="6" height="7" rx="2.2" fill="#a9d3ff"/><rect x="9" y="9" width="6" height="14" rx="2.2" fill="#a9d3ff"/><rect x="17" y="9" width="6" height="14" rx="2.2" fill="#a9d3ff"/><rect x="17" y="1" width="6" height="6" rx="2.2" fill="#edcd8f"/></svg><span>Revenue Tracker</span></a>
+  <nav aria-label="{{.T "sites"}}">
+    {{- $id := .Site.ID}}{{range .Sites}}
+    <a class="site" href="/sites/{{.ID}}"{{if eq .ID $id}} aria-current="true"{{end}}><span>{{.Name}}</span></a>
+    {{- if eq .ID $id}}
+    <div class="screens">
+      <a href="/sites/{{.ID}}"{{if eq $.Screen "summary"}} aria-current="page"{{end}}>{{$.T "summary"}}</a>
+      <a href="/sites/{{.ID}}/pages"{{if eq $.Screen "pages"}} aria-current="page"{{end}}>{{$.T "pages"}}</a>
+      <a href="/sites/{{.ID}}/fixes"{{if eq $.Screen "fixes"}} aria-current="page"{{end}}>{{$.T "fixes"}}</a>
+      {{- if eq .Money "crm"}}
+      <a href="/sites/{{.ID}}/leads"{{if eq $.Screen "leads"}} aria-current="page"{{end}}>{{$.T "leads"}}</a>{{end}}
+      <a href="/sites/{{.ID}}/check"{{if eq $.Screen "check"}} aria-current="page"{{end}}>{{$.T "check"}}</a>
+      <a href="/sites/{{.ID}}/settings"{{if eq $.Screen "settings"}} aria-current="page"{{end}}>{{$.T "settings"}}</a>
+    </div>
+    {{- end}}{{end}}
+  </nav>
+  <div class="tools">
+    {{- if not .Demo}}
+    <a href="/connect"{{if eq .Screen "connect"}} aria-current="page"{{end}}>{{.T "connect"}}</a>{{end}}
+    <form method="post" action="/language"><input type="hidden" name="here" value="{{.Here}}"><button type="submit">{{.T "language"}}</button></form>
+  </div>
+</aside>
+<main>
+  {{- if .Demo}}<p class="demo">{{.T "demo"}}</p>{{end}}
+  {{- if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+  {{- if .Alert}}<p class="alert" role="alert">{{.Alert}}</p>{{end}}
+  {{template "content" .}}
+</main>
+</body>
+</html>
+
+{{define "chart"}}<figure class="chart">
+  <figcaption>{{.Title}}</figcaption>
+  <div class="chart-box">
+    <svg class="axis" width="100%" height="{{.Total}}" aria-hidden="true">{{range .Ticks}}<text x="100%" y="{{.Y}}" dy="4" text-anchor="end">{{.Text}}</text>{{end}}</svg>
+    <svg class="plot" width="100%" height="{{.Total}}" role="group" aria-label="{{.Title}}">
+      {{range .Ticks}}<line x1="0" x2="100%" y1="{{.Y}}" y2="{{.Y}}"/>{{end}}
+      {{- $c := .}}{{range $i, $column := .Columns}}
+      <g class="column{{if .Part}} part{{end}}" tabindex="0" role="img" aria-label="{{.Name}}: {{.Text}}{{range .Lines}}, {{.}}{{end}}" data-name="{{.Name}}" data-text="{{.Text}}" data-lines="{{range $k, $line := .Lines}}{{if $k}}|{{end}}{{$line}}{{end}}">
+        <rect class="slot" x="{{.X}}" y="0" width="{{.Width}}" height="{{$c.Plot}}"/>
+        <svg x="0" y="0" width="100%" height="{{$c.Plot}}"><rect class="bar" x="{{.Middle}}" y="{{.Y}}" width="24" height="{{.Height}}" rx="4"/></svg>
+        {{- if eq $i $c.Best}}<text class="best" x="{{.Middle}}" y="{{.Above}}" text-anchor="middle">{{.Text}}</text>{{end}}
+        <text class="label" x="{{.Middle}}" y="{{$c.Labels}}" text-anchor="middle">{{.Label}}</text>
+        {{- if .Year}}<text class="year" x="{{.Middle}}" y="{{$c.Years}}" text-anchor="middle">{{.Year}}</text>{{end}}
+      </g>{{end}}
+    </svg>
+  </div>
+</figure>{{end}}
+
+{{define "chart table"}}<div class="scroll"><table class="numbers"><thead><tr><th scope="col">{{$.Page.T "month"}}</th><th scope="col">{{.Chart.Head}}</th>{{range .Chart.Heads}}<th scope="col">{{.}}</th>{{end}}</tr></thead>
+<tbody>{{range .Chart.Columns}}<tr><th scope="row">{{.Name}}{{if .Part}} <small>{{$.Page.T "part of month"}}</small>{{end}}</th><td>{{.Text}}</td>{{range .Lines}}<td>{{.}}</td>{{end}}</tr>{{end}}</tbody></table></div>{{end}}
+
+{{define "trouble"}}{{range .Trouble}}<p class="alert" role="alert">{{.}}</p>{{end}}{{end}}
+
+{{define "load"}}{{if not .Demo}}<div class="load">
+  <form method="post" action="/sites/{{.Site.ID}}/load"{{if .Busy}} hidden{{end}}><input type="hidden" name="here" value="{{.Here}}"><button type="submit">{{.T "load now"}}</button></form>
+  <div class="progress" data-progress="/sites/{{.Site.ID}}/progress" data-busy="{{.Busy}}"{{if not .Busy}} hidden{{end}}><progress max="1"></progress><span role="status">{{.T "loading"}}</span></div>
+</div>{{end}}{{end}}

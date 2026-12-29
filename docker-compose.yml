@@ -1,0 +1,26 @@
+# Only the database, for a computer without PostgreSQL. The program itself runs
+# beside it, because the sign-in with Google comes back to 127.0.0.1:
+#   docker compose up -d
+#   export DATABASE_URL="postgres://tracker:tracker@127.0.0.1:55433/tracker?sslmode=disable"
+#   go run ./cmd/tracker
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tracker
+      POSTGRES_USER: tracker
+      # Only this computer can reach the port below.
+      POSTGRES_PASSWORD: tracker
+    ports:
+      - "127.0.0.1:55433:5432"
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tracker -d tracker"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  database:

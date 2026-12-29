@@ -1,0 +1,21 @@
+{{define "title"}}{{.T "settings"}} · {{.Site.Name}}{{end}}
+{{define "content"}}
+<header class="head"><div><h1>{{.T "settings"}}</h1><p class="muted">{{.Site.Name}}</p></div></header>
+<form class="settings" method="post" action="/sites/{{.Site.ID}}/settings">
+  <fieldset><legend>{{.T "money from"}}</legend>
+    <label class="choice"><input type="radio" name="money" value="ga4"{{if eq .Site.Money "ga4"}} checked{{end}}><span>{{.T "money ga4"}}<small>{{.T "money ga4 text"}}</small></span></label>
+    <label class="choice"><input type="radio" name="money" value="crm"{{if eq .Site.Money "crm"}} checked{{end}}><span>{{.T "money crm"}}<small>{{.T "money crm text"}}</small></span></label>
+  </fieldset>
+  {{if .Properties}}<label>{{.T "analytics property"}}<select name="analytics"><option value="">{{.T "without analytics"}}</option>{{if and .Site.Analytics (not .Listed)}}<option value="{{.Site.Analytics}}" selected>{{.Site.AnalyticsName}}</option>{{end}}{{range .Properties}}<option value="{{.Name}}"{{if eq .Name $.Site.Analytics}} selected{{end}}>{{.Title}}{{if .Account}} · {{.Account}}{{end}}</option>{{end}}</select></label>{{end}}
+  <label>{{.T "time to pay"}}<select name="window">{{range $days := .Windows}}<option value="{{$days}}"{{if eq $days $.Site.WindowDays}} selected{{end}}>{{$.N $days "day"}}</option>{{end}}</select></label>
+  <label>{{.T "currency"}}<input name="currency" value="{{.Site.Currency}}" maxlength="3" size="4" required></label>
+  <label>{{.T "time zone"}}<input name="zone" value="{{.Site.TimeZone}}" required></label>
+  <p class="muted">{{.T "settings text"}}</p>
+  <p><button type="submit" class="primary">{{.T "save"}}</button></p>
+</form>
+<form class="delete" method="post" action="/sites/{{.Site.ID}}/delete">
+  <h2>{{.T "delete"}}</h2><p class="muted">{{.T "delete text"}}</p>
+  <label class="tick"><input type="checkbox" name="sure" value="1"> {{.T "delete sure" .Site.Name}}</label>
+  <p><button type="submit" class="danger">{{.T "delete"}}</button></p>
+</form>
+{{end}}

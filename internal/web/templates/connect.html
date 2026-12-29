@@ -1,0 +1,47 @@
+{{define "title"}}{{.T "connect"}}{{end}}
+{{define "content"}}
+<header class="head"><div><h1>{{.T "connect"}}</h1><p class="muted">{{.T "connect text"}}</p></div></header>
+{{range .Trouble}}<p class="alert" role="alert">{{.}}</p>{{end}}
+<ol class="steps">
+<li class="{{if .Google.HasClient}}done{{else}}open{{end}}">
+  <h2>{{.T "step client"}}</h2>
+  {{if .Google.HasClient}}<p>{{.T "client there" .Google.Project}}</p>{{else}}<p>{{.T "step client text"}}</p>{{end}}
+  <details class="table"{{if not .Google.HasClient}} open{{end}}><summary>{{if .Google.HasClient}}{{.T "client other"}}{{else}}{{.T "client how"}}{{end}}</summary>
+    <ol class="how-to"><li>{{.Rich "client 1"}}</li><li>{{.Rich "client 2"}}</li><li>{{.Rich "client 3"}}</li><li>{{.Rich "client 4"}}</li></ol>
+    <form class="actions" method="post" action="/connect/client" enctype="multipart/form-data"><label><span class="visually-hidden">{{.T "client file"}}</span><input type="file" name="client" accept=".json,application/json" required></label> <button type="submit"{{if not .Google.HasClient}} class="primary"{{end}}>{{.T "client take"}}</button></form>
+  </details>
+</li>
+{{if .Google.HasClient}}
+<li class="{{if .Google.Connected}}done{{else}}open{{end}}">
+  <h2>{{.T "step account"}}</h2>
+  {{if .Google.Connected}}
+  <form class="actions" method="post" action="/connect/signout"><span>{{.T "signed in" (.Day .Google.Since)}}</span> <button type="submit" class="quiet">{{.T "sign out"}}</button></form>
+  {{if not .Google.Search}}<p class="alert">{{.T "no search scope"}}</p>{{end}}{{if not .Google.Analytics}}<p class="alert">{{.T "no analytics scope"}}</p>{{end}}
+  {{else}}{{if .Google.Lost}}<p class="alert">{{.T "lost"}}</p>{{else}}<p>{{.T "step account text"}}</p>{{end}}{{end}}
+  {{if not (and .Google.Connected .Google.Search .Google.Analytics)}}<p><a class="button primary" href="/connect/google">{{.T "sign in"}}</a></p>{{end}}
+</li>
+{{end}}
+{{if .Google.Search}}
+<li class="{{if .Sites}}done{{else}}open{{end}}">
+  <h2>{{.T "step sites"}}</h2><p>{{.T "step sites text"}}</p>
+  {{range .Offers}}{{$offer := .}}
+  <form class="offer" method="post" action="/connect/site"><input type="hidden" name="search" value="{{.URL}}">
+    <span class="offer-name"><strong>{{.Host}}</strong><small>{{.URL}}</small></span>
+    {{if .Added}}<span class="muted">{{$.T "added"}}</span>{{else}}
+    <label><span class="visually-hidden">{{$.T "analytics property"}}</span><select name="analytics"><option value="">{{$.T "without analytics"}}</option>{{range $.Properties}}<option value="{{.Name}}"{{if eq .Name $offer.Suggest}} selected{{end}}>{{.Title}}{{if .Account}} · {{.Account}}{{end}}</option>{{end}}</select></label>
+    <button type="submit">{{$.T "add site"}}</button>{{end}}
+  </form>{{else}}<p class="muted">{{.T "no properties"}}</p>{{end}}
+</li>
+{{end}}
+<li class="{{if .AuditorWorks}}done{{else}}open{{end}}">
+  <h2>{{.T "step auditor"}}</h2><p>{{.T "step auditor text"}}</p>
+  {{if .AuditorAddress}}<p>{{if .AuditorFound}}{{.T "auditor found" .AuditorAddress}}{{else}}{{.T "auditor given" .AuditorAddress}}{{end}} {{.AuditorAnswer}}</p>{{else}}<p>{{.T "auditor not found"}}</p>{{end}}
+  <form class="auditor" method="post" action="/connect/auditor">
+    <label>{{.T "auditor address"}}<input name="address" placeholder="http://127.0.0.1:8080" value="{{if not .AuditorFound}}{{.AuditorAddress}}{{end}}" autocomplete="off"></label>
+    <label>{{.T "auditor key"}}<input name="token" type="password" autocomplete="off"></label>
+    <label class="tick"><input type="checkbox" name="clicks" value="1"{{if .SendClicks}} checked{{end}}> {{.T "auditor clicks"}}</label>
+    <button type="submit">{{.T "save"}}</button>
+  </form>
+</li>
+</ol>
+{{end}}
