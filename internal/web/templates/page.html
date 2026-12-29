@@ -1,54 +1,72 @@
 {{define "title"}}{{.Page.Path}}{{end}}
 {{define "content"}}
-<header class="head">
-  <div><p class="muted"><a href="/sites/{{.Site.ID}}/pages">{{.T "pages"}}</a></p><h1 class="address">{{.Page.Path}}</h1></div>
-  <a class="button" href="{{.Page.URL}}" target="_blank" rel="noopener noreferrer">{{.T "open page"}}</a>
-</header>
-{{with .Total}}
-<dl class="tiles">
-  <div><dt>{{$.ValueHead}}</dt><dd><strong>{{if .PageTotal.Clicks}}{{$.Worth .Month}}{{else}}—{{end}}</strong></dd></div>
-  <div><dt>{{$.T "clicks"}}</dt><dd><strong>{{$.Num .PageTotal.Clicks}}</strong><span>{{$.Dates}}</span></dd></div>
-  {{if $.CRM}}<div><dt>{{$.T "leads short"}}</dt><dd><strong>{{$.Num .Leads}}</strong></dd></div>{{end}}
-  <div><dt>{{if $.CRM}}{{$.T "deals"}}{{else}}{{$.T "orders"}}{{end}}</dt><dd><strong>{{$.Num .PageTotal.Orders}}</strong></dd></div>
-  <div><dt>{{$.T "revenue"}}</dt><dd><strong>{{$.Money .PageTotal.Cents}}</strong></dd></div>
-</dl>
-{{with .Drop}}
-<section>
-  <h2>{{$.T "drops"}}</h2>
-  <p>{{$.T "drop page" $.ClicksDates ($.N .Now.Clicks "click") ($.Num .Expected) ($.Swing .Swing)}}</p>
-  <p>{{template "look" ($.Look .)}}</p>
-  <div class="scroll"><table class="numbers">
+<section class="hero page-hero" data-intro="page-{{.Page.ID}}">
+  <div class="hero-top"><h1 class="address">{{.Page.Path}}</h1><a class="button" href="{{.Page.URL}}" target="_blank" rel="noopener noreferrer">{{.T "open page"}}</a></div>
+  {{with .Total}}
+  <div class="hero-main">
+    <div><p class="hero-value"{{if .PageTotal.Clicks}} data-to="{{$.Units .Month}}"{{end}}>{{if .PageTotal.Clicks}}{{if $.Value.ByMoney}}{{template "sum" ($.Split ($.Money .Month))}}{{else}}{{template "sum" ($.Split ($.Num .Month))}}{{end}}{{else}}—{{end}}</p><p class="muted">{{if $.Value.ByMoney}}{{$.T "month value"}}{{else}}{{$.T "clicks month"}}{{end}}</p></div>
+    <div><dl class="facts">
+      <div><dt>{{$.T "clicks"}}</dt><dd>{{$.Num .PageTotal.Clicks}}</dd></div>
+      {{if $.CRM}}<div><dt>{{$.T "leads short"}}</dt><dd>{{$.Num .Leads}}</dd></div>{{end}}
+      <div><dt>{{if $.CRM}}{{$.T "deals"}}{{else}}{{$.T "orders"}}{{end}}</dt><dd>{{$.Num .PageTotal.Orders}}</dd></div>
+      <div><dt>{{$.T "revenue"}}</dt><dd>{{$.Money .PageTotal.Cents}}</dd></div>
+    </dl><p class="muted">{{$.Dates}}</p></div>
+  </div>
+  {{end}}
+</section>
+{{with .Total}}{{with .Drop}}
+<section class="band">
+  <div class="band-main">
+    <div>
+      {{if eq .Why "lower"}}<h2>{{$.T "drop position"}}</h2>
+      <p class="change"><span>{{$.One .Usual.Position}}</span><svg viewBox="0 0 62 30" aria-hidden="true"><path d="M0 15h59M45 2l14 13-14 13"/></svg><span class="to">{{$.One .Now.Position}}</span></p>
+      {{else}}<h2>{{$.T "drops"}}</h2>
+      <p class="change"><span>{{$.Num .Expected}}</span><svg viewBox="0 0 62 30" aria-hidden="true"><path d="M0 15h59M45 2l14 13-14 13"/></svg><span class="to">{{$.Num .Now.Clicks}}</span></p>{{end}}
+    </div>
+    <div class="band-words"><p>{{$.T "drop page" $.ClicksDates ($.N .Now.Clicks "click") ($.Num .Expected) ($.Swing .Swing)}}</p><p class="strong">{{if eq .Why "lower"}}{{if .Fix}}{{template "look" ($.Look .)}}{{else}}{{$.T "why lower do"}}{{end}}{{else}}{{template "look" ($.Look .)}}{{end}}</p></div>
+  </div>
+  <svg class="gauge" width="100%" height="14" aria-hidden="true"><rect class="there" width="{{$.Width .Came}}" height="14"/><rect class="gone" x="{{$.Width .Came}}" y=".5" width="{{$.Width .Share}}" height="13"/></svg>
+  <p class="gauge-text"><span>{{$.T "drop came" ($.N .Now.Clicks "click")}}</span><span>{{$.T "drop missing" ($.Num .Missing) ($.Change .)}}</span></p>
+  <details class="more"><summary>{{$.T "as table"}}</summary><div class="scroll"><table class="numbers">
     <thead><tr><th scope="col">{{$.T "drop weeks"}}</th><th scope="col">{{$.T "clicks"}}</th><th scope="col">{{$.T "impressions"}}</th><th scope="col">{{$.T "position"}}</th></tr></thead>
     <tbody>{{range $.DropWeeks .}}<tr><th scope="row">{{.Dates}}{{with .Note}} <small>{{.}}</small>{{end}}</th><td>{{$.Num .Clicks}}</td><td>{{$.Num .Impressions}}</td><td>{{with .Position}}{{$.One .}}{{else}}—{{end}}</td></tr>{{end}}</tbody>
-  </table></div>
+  </table></div></details>
 </section>
-{{end}}
-{{if $.Value.ByMoney}}
-<section>
-  <h2>{{$.T "how value"}}</h2>
-  {{if .PageTotal.Clicks}}
-  <div class="how">
-    <div><h3>{{$.T "how click" ($.Price .PerClick)}}</h3><p>{{$.HowClick}}</p><p class="formula">({{$.Money .PageTotal.Cents}} + 3 × {{$.Money .SectionOrder}}) ÷ ({{$.Num .PageTotal.Clicks}} + 3 × {{$.Num .SectionClicks}}) = {{$.Price .PerClick}}</p></div>
-    <div><h3>{{$.T "how month" ($.N .UsualMonth "click")}}</h3><p>{{$.HowMonth}}</p><p class="formula">{{$.Price .PerClick}} × {{$.Num .UsualMonth}} = {{$.Money .Month}}</p></div>
-  </div>
-  {{else}}<p>{{$.T "how no clicks"}}</p>{{end}}
-</section>
-{{end}}
-{{end}}
+{{end}}{{end}}
 {{if or .Clicks .Earned}}
-<section class="pair">
-  {{with .Clicks}}{{template "chart" .}}{{end}}
-  {{with .Earned}}{{template "chart" .}}{{end}}
-</section>
-<details class="table"><summary>{{.T "as table"}}</summary><div class="scroll"><table class="numbers">
+<div class="duo">
+  {{with .Clicks}}<section>{{template "chart" .}}</section>{{end}}
+  {{with .Position}}<section><figure class="chart curve"><figcaption>{{$.T "average position"}}</figcaption>
+    <div class="curve-box"><svg width="100%" height="240" viewBox="0 0 1000 240" preserveAspectRatio="none" role="img" aria-label="{{$.T "average position"}}: {{.First}} … {{.Last}}"><path class="way" d="{{.Line}}"/>{{with .Fall}}<path class="way down" d="{{.}}"/>{{end}}</svg>
+    <svg class="over" width="100%" height="240" aria-hidden="true"><text x="0" y="-7">{{$.T "first place"}}</text><text x="0" y="230">{{.Bottom}}</text><text class="figure" x="3.8%" y="{{.FirstY}}" text-anchor="middle">{{.First}}</text><text class="figure last{{if .Fall}} bad{{end}}" x="{{.LastX}}" y="{{.LastY}}" text-anchor="{{if .Fall}}end{{else}}middle{{end}}">{{.Last}}</text></svg></div>
+    <div class="months" aria-hidden="true">{{range .Names}}<span>{{.}}</span>{{end}}</div></figure></section>{{end}}
+  {{with .Earned}}<section>{{template "chart" .}}</section>{{end}}
+  {{template "problems" .}}
+</div>
+<details class="more"><summary>{{.T "as table"}}</summary><div class="scroll"><table class="numbers">
   <thead><tr><th scope="col">{{.T "month"}}</th><th scope="col">{{.T "clicks"}}</th><th scope="col">{{.T "impressions"}}</th><th scope="col">{{.T "position"}}</th><th scope="col">{{.T "sessions"}}</th>{{if not .CRM}}<th scope="col">{{.T "orders"}}</th><th scope="col">{{.T "revenue"}}</th>{{end}}</tr></thead>
   <tbody>{{range .Months}}<tr><th scope="row">{{$.Month .Start}}</th><td>{{$.Num .Clicks}}</td><td>{{$.Num .Impressions}}</td><td>{{with .Position}}{{$.One .}}{{else}}—{{end}}</td><td>{{$.Num .Sessions}}</td>{{if not $.CRM}}<td>{{$.Num .Orders}}</td><td>{{$.Money .Cents}}</td>{{end}}</tr>{{end}}</tbody>
 </table></div></details>
+{{else}}{{template "problems" .}}{{end}}
+{{with .Total}}{{if $.Value.ByMoney}}
+<section>
+  <h2>{{$.T "how value"}}</h2>
+  {{if .PageTotal.Clicks}}
+  <div class="equation">
+    <div><strong>{{$.Price .PerClick}}</strong><span>{{$.T "click costs"}}</span><p>{{$.HowClick}}</p><p class="formula">({{$.Money .PageTotal.Cents}} + 3 × {{$.Money .SectionOrder}}) ÷ ({{$.Num .PageTotal.Clicks}} + 3 × {{$.Num .SectionClicks}}) = {{$.Price .PerClick}}</p></div>
+    <i aria-hidden="true">×</i>
+    <div><strong>{{$.Num .UsualMonth}}</strong><span>{{$.T "usual clicks"}}</span><p>{{$.HowMonth}}</p></div>
+    <i aria-hidden="true">=</i>
+    <div class="answer"><strong>{{$.Money .Month}}</strong><span>{{$.T "value month"}}</span></div>
+  </div>
+  {{else}}<p>{{$.T "how no clicks"}}</p>{{end}}
+</section>
+{{end}}{{end}}
 {{end}}
-{{if .Audit}}
+
+{{define "problems"}}{{if .Audit}}
 <section>
   <h2>{{.T "page problems"}}</h2>
-  {{if .Problems}}<ul class="plain">{{range .Problems}}<li><a href="/sites/{{$.Site.ID}}/fixes#{{.Code}}">{{$.Kind .Kind .Title}}</a></li>{{end}}</ul>{{else}}<p class="muted">{{.T "no problems"}}</p>{{end}}
+  {{if .Problems}}<ul class="links">{{range .Problems}}<li><a href="/sites/{{$.Site.ID}}/fixes#{{.Code}}"><span>{{$.Kind .Kind .Title}}</span>{{template "arrow"}}</a></li>{{end}}</ul>{{else}}<p class="muted">{{.T "no problems"}}</p>{{end}}
 </section>
-{{end}}
-{{end}}
+{{end}}{{end}}

@@ -6,7 +6,7 @@
 <li class="{{if .Google.HasClient}}done{{else}}open{{end}}">
   <h2>{{.T "step client"}}</h2>
   {{if .Google.HasClient}}<p>{{.T "client there" .Google.Project}}</p>{{else}}<p>{{.T "step client text"}}</p>{{end}}
-  <details class="table"{{if not .Google.HasClient}} open{{end}}><summary>{{if .Google.HasClient}}{{.T "client other"}}{{else}}{{.T "client how"}}{{end}}</summary>
+  <details class="more"{{if not .Google.HasClient}} open{{end}}><summary>{{if .Google.HasClient}}{{.T "client other"}}{{else}}{{.T "client how"}}{{end}}</summary>
     <ol class="how-to"><li>{{.Rich "client 1"}}</li><li>{{.Rich "client 2"}}</li><li>{{.Rich "client 3"}}</li><li>{{.Rich "client 4"}}</li></ol>
     <form class="actions" method="post" action="/connect/client" enctype="multipart/form-data"><label><span class="visually-hidden">{{.T "client file"}}</span><input type="file" name="client" accept=".json,application/json" required></label> <button type="submit"{{if not .Google.HasClient}} class="primary"{{end}}>{{.T "client take"}}</button></form>
   </details>

@@ -22,6 +22,39 @@ func (p summaryPage) With(c *Chart) chartTable { return chartTable{p, c} }
 // Width is a share as a width.
 func (n numbers) Width(part float64) string { return share(100 * max(0, min(1, part))) }
 
+// OfTop is a value against the most valuable page.
+func (n numbers) OfTop(month float64) string {
+	if len(n.Pages) == 0 || n.Pages[0].Month <= 0 {
+		return "0%"
+	}
+	return n.Width(month / n.Pages[0].Month)
+}
+
+// Units is a value in whole units of money or in clicks, for the moving number.
+func (n numbers) Units(month float64) int64 {
+	if n.Value.ByMoney {
+		month /= 100
+	}
+	return whole(month)
+}
+
+// OfFirst is the weight of a fix against the first one.
+func (p fixesPage) OfFirst(f fixLine) string {
+	first := p.PointsOf(p.List[0])
+	if first <= 0 {
+		return "0%"
+	}
+	return p.Width(max(0.01, p.PointsOf(f)/first))
+}
+
+// Hot marks the fix that is the first by money, in either order.
+func (f fixLine) Hot(byPages bool) bool {
+	if byPages {
+		return f.Other == 1
+	}
+	return f.Place == 1
+}
+
 // ScoreText writes the score of an audit: 94.6.
 func (n numbers) ScoreText(score *float32) string { return decimal(n.Lang, float64(*score), 1) }
 

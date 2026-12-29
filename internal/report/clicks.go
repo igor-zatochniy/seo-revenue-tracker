@@ -21,6 +21,12 @@ type ClickDrop struct {
 	Why Why
 }
 
+// Came is the part of the expected clicks that came.
+func (d *ClickDrop) Came() float64 { return 1 - d.Share() }
+
+// Missing is how many clicks did not come.
+func (d *ClickDrop) Missing() float64 { return max(0, d.Expected-float64(d.Now.Clicks)) }
+
 // Why is what happened to a page in Google.
 type Why string
 
