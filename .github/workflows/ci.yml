@@ -217,5 +217,9 @@ jobs:
         run: |
           set -euo pipefail
           test "v$(cat packaging/windows/version.txt)" = "${TAG}"
-          gh release create "${TAG}" --repo "${GITHUB_REPOSITORY}" --verify-tag --generate-notes \
+          # A release made on the site brings its tag with it, so it is there already.
+          if ! gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" > /dev/null 2>&1; then
+            gh release create "${TAG}" --repo "${GITHUB_REPOSITORY}" --verify-tag --generate-notes
+          fi
+          gh release upload "${TAG}" --repo "${GITHUB_REPOSITORY}" --clobber \
             dist/SEO-Revenue-Tracker-*.zip dist/SHA256SUMS.txt
