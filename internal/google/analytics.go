@@ -116,6 +116,7 @@ func (a *Account) report(ctx context.Context, property string, from, to time.Tim
 	type cell struct {
 		Value string `json:"value"`
 	}
+	var expected int
 	for {
 		var answer struct {
 			Rows []struct {
@@ -135,6 +136,13 @@ func (a *Account) report(ctx context.Context, property string, from, to time.Tim
 		if err := a.ask(ctx, http.MethodPost, a.endpoints.Reports+"/"+property+":runReport", question, &answer); err != nil {
 			return nil, nil, err
 		}
+		// Never replace saved days with part of a paginated report.
+		if len(rows) == 0 {
+			expected = answer.Count
+		}
+		if answer.Count != expected || len(rows)+len(answer.Rows) > expected || len(answer.Rows) == 0 && len(rows) < expected {
+			return nil, nil, &Error{Kind: Answer, Message: "inconsistent GA4 row count"}
+		}
 		for name, there := range map[string]bool{Other: answer.Metadata.Other, Hidden: answer.Metadata.Hidden, Sampled: len(answer.Metadata.Sampled) > 0, Restricted: answer.Metadata.Schema.revenue(), Truncated: len(answer.Metadata.Cut) > 0} {
 			if there && !slices.Contains(notes, name) {
 				notes = append(notes, name)
@@ -150,7 +158,7 @@ func (a *Account) report(ctx context.Context, property string, from, to time.Tim
 			}
 			rows = append(rows, cells)
 		}
-		if len(answer.Rows) == 0 || len(rows) >= answer.Count {
+		if len(rows) == expected {
 			slices.Sort(notes)
 			return rows, notes, nil
 		}

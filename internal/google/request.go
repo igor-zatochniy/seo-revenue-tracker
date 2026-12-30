@@ -83,14 +83,14 @@ func (a *Account) ask(ctx context.Context, method, address string, question, ans
 			return nil
 		}
 		var failure *Error
-		if !errors.As(err, &failure) || ctx.Err() != nil {
+		if !errors.As(err, &failure) || ctx.Err() != nil || attempt >= attempts {
 			return err
 		}
 		switch {
 		case failure.Status == http.StatusUnauthorized && refused == "":
 			refused = access
 			continue
-		case failure.Kind != Quota && failure.Kind != Network || attempt == attempts:
+		case failure.Kind != Quota && failure.Kind != Network:
 			return err
 		}
 		if wait == 0 {

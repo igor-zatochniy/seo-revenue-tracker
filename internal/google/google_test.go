@@ -245,6 +245,21 @@ func TestAnalytics(t *testing.T) {
 	}
 }
 
+func TestIncompleteAnalyticsReport(t *testing.T) {
+	server := fake.Start(t.Cleanup)
+	account, _ := signIn(t, server)
+	server.Refuse = func(_ *http.Request, body string) (int, string) {
+		if strings.Contains(body, `"offset":"0"`) {
+			return 200, `{"rowCount":2,"rows":[{"dimensionValues":[{"value":"demo.example"}],"metricValues":[{"value":"12"}]}]}`
+		}
+		return 200, `{}`
+	}
+	rows, err := account.Hosts(t.Context(), "properties/1", day("2026-11-01"), day("2026-11-30"))
+	if google.KindOf(err) != google.Answer || len(rows) != 0 {
+		t.Errorf("an incomplete report was accepted: %v, %v", rows, err)
+	}
+}
+
 func TestTroubles(t *testing.T) {
 	server := fake.Start(t.Cleanup)
 	server.Properties["sc-domain:demo.example"] = "siteOwner"
@@ -278,6 +293,22 @@ func TestTroubles(t *testing.T) {
 		if _, err := account.SearchProperties(t.Context()); google.KindOf(err) != c.kind || asked != c.asked {
 			t.Errorf("%s: %v after %d questions", name, err, asked)
 		}
+	}
+	// A token can expire just as the last retry is made.
+	asked = 0
+	server.Refuse = func(*http.Request, string) (int, string) {
+		asked++
+		switch {
+		case asked == 5:
+			return http.StatusUnauthorized, ""
+		case asked > 6:
+			return 0, ""
+		default:
+			return http.StatusServiceUnavailable, ""
+		}
+	}
+	if _, err := account.SearchProperties(t.Context()); google.KindOf(err) != google.Access || asked != 5 {
+		t.Errorf("the last attempt should stop retries: %v after %d requests", err, asked)
 	}
 	server.Close()
 	if _, err := account.SearchProperties(t.Context()); google.KindOf(err) != google.Network {
