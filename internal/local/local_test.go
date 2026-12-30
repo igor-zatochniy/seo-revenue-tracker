@@ -144,8 +144,11 @@ func TestProgramInACyrillicFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	program := filepath.Join(t.TempDir(), "Пользователь 2", "Downloads", folder, "pgsql")
-	if err := os.CopyFS(program, os.DirFS(filepath.Dir(d.bin))); err != nil {
-		t.Fatal(err)
+	// A system installation can also have a live database in a sibling data folder.
+	for _, name := range []string{"bin", "lib", "share"} {
+		if err := os.CopyFS(filepath.Join(program, name), os.DirFS(filepath.Join(filepath.Dir(d.bin), name))); err != nil {
+			t.Fatal(err)
+		}
 	}
 	d.bin = filepath.Join(program, "bin")
 	if _, err := d.Start(t.Context()); err != nil {
