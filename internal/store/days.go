@@ -185,7 +185,7 @@ func (s *Store) QueryShare(ctx context.Context, site int32) (float64, error) {
 // clicks gets it.
 func (s *Store) Landings(ctx context.Context, site int32) (map[string]int32, error) {
 	rows, _ := s.pool.Query(ctx, `SELECT DISTINCT ON (path) path, id FROM (
-			SELECT substr(p.key, strpos(p.key || '/', '/')) AS path, p.id, coalesce(c.clicks, 0) AS clicks
+			SELECT regexp_replace(p.key, '^[^/?]+', '') AS path, p.id, coalesce(c.clicks, 0) AS clicks
 			FROM pages p LEFT JOIN (SELECT page_id, sum(clicks) AS clicks FROM search_days WHERE site_id=$1 GROUP BY 1) c ON c.page_id=p.id
 			WHERE p.site_id=$1) t ORDER BY path, clicks DESC, id`, site)
 	found := map[string]int32{}

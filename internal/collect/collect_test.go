@@ -260,13 +260,21 @@ func TestPagesThatDifferByParameters(t *testing.T) {
 		g.Search = []fake.Search{
 			{Day: "2026-12-20", URL: "https://demo.example/product?id=5", Clicks: 9, Impressions: 10},
 			{Day: "2026-12-20", URL: "https://demo.example/product?id=6", Clicks: 9, Impressions: 10},
+			{Day: "2026-12-20", URL: "https://demo.example/?id=7", Clicks: 20, Impressions: 30},
 			{Day: "2026-12-20", URL: "https://demo.example/", Clicks: 9, Impressions: 10},
 		}
-		g.Visits = []fake.Visit{{Day: "2026-12-20", Host: "demo.example", Landing: "/product?id=5&gclid=1", Channel: "google / organic", Sessions: 5, Orders: 1, Revenue: 7}}
+		g.Visits = []fake.Visit{
+			{Day: "2026-12-20", Host: "demo.example", Landing: "/product?id=5&gclid=1", Channel: "google / organic", Sessions: 5, Orders: 1, Revenue: 7},
+			{Day: "2026-12-20", Host: "demo.example", Landing: "/", Channel: "google / organic", Sessions: 3, Orders: 1, Revenue: 12},
+			{Day: "2026-12-20", Host: "demo.example", Landing: "/?id=7", Channel: "google / organic", Sessions: 4, Orders: 1, Revenue: 23},
+		}
 	})
 	b.check(b.load())
-	if got := b.pages("2026-12-20", "2026-12-20"); got["/product?id=5"] != [2]int64{9, 700} || got["/product?id=6"] != [2]int64{9, 0} {
-		t.Errorf("%v", got)
+	got := b.pages("2026-12-20", "2026-12-20")
+	for path, want := range map[string][2]int64{"/product?id=5": {9, 700}, "/product?id=6": {9, 0}, "/": {9, 1200}, "/?id=7": {20, 2300}} {
+		if got[path] != want {
+			t.Errorf("%s: got %v, want %v", path, got[path], want)
+		}
 	}
 }
 

@@ -107,9 +107,9 @@ func Build(ctx context.Context, s *store.Store, site store.Site) (*Report, error
 		r.byID[t.ID] = &Page{PageTotal: t}
 		if t.Clicks == 0 {
 			// Google did not send anybody here, so there is no price of a click.
+			add(&r.WithoutClick, t)
 			if t.Orders != 0 || t.Cents != 0 {
 				r.NoClicks = append(r.NoClicks, r.byID[t.ID])
-				add(&r.WithoutClick, t)
 			}
 			continue
 		}

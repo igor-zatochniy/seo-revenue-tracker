@@ -7,6 +7,7 @@ import (
 
 	"github.com/igor-zatochniy/seo-revenue-tracker/internal/crm"
 	"github.com/igor-zatochniy/seo-revenue-tracker/internal/demo"
+	"github.com/igor-zatochniy/seo-revenue-tracker/internal/pages"
 	"github.com/igor-zatochniy/seo-revenue-tracker/internal/store"
 	"github.com/igor-zatochniy/seo-revenue-tracker/internal/store/storetest"
 )
@@ -85,6 +86,38 @@ func TestShop(t *testing.T) {
 	}
 	if r.NowPeriod.Days() != 28 || r.Now.Days != 28 || r.Before.Days != 28 || r.YearAgo == nil {
 		t.Errorf("%+v %+v %+v", r.NowPeriod, r.Now, r.YearAgo)
+	}
+}
+
+func TestSessionsWithoutClicksOrOrders(t *testing.T) {
+	s, ctx := storetest.Open(t), t.Context()
+	site := store.Site{Name: "shop.example", Origin: "https://shop.example", Currency: "USD", TimeZone: "UTC", Money: store.MoneyGA4, WindowDays: 60}
+	var err error
+	if site.ID, err = s.AddSite(ctx, site); err != nil {
+		t.Fatal(err)
+	}
+	index, err := s.Index(ctx, site.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, _ := pages.Parse(site.Origin + "/offers")
+	if err := index.Add(ctx, []pages.Address{a}); err != nil {
+		t.Fatal(err)
+	}
+	day := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	if err := s.SaveSearchDay(ctx, site.ID, day, store.SearchTotal{Impressions: 1}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveLandingDays(ctx, site.ID, day, day, []store.LandingTotal{{Day: day, Sessions: 4, AllSessions: 4}},
+		[]store.LandingRow{{Day: day, Page: index.ID(a.Key), Sessions: 4}}); err != nil {
+		t.Fatal(err)
+	}
+	r, err := Build(ctx, s, site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.WithoutClick.Sessions != 4 || r.Lost().Sessions != 0 || len(r.NoClicks) != 0 {
+		t.Errorf("without clicks: %+v, lost: %+v, pages with money: %d", r.WithoutClick, r.Lost(), len(r.NoClicks))
 	}
 }
 
