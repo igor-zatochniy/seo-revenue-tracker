@@ -2,8 +2,10 @@ package web
 
 import (
 	"cmp"
+	"math"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -250,8 +252,10 @@ func (s *server) monthly(r *http.Request, n numbers) (*Chart, error) {
 	for _, m := range months {
 		c := Column{Name: n.Month(m.Start), Label: monthNames[n.Lang][m.Start.Month()-1]}
 		c.Year = yearUnder(m.Start, len(columns) == 0)
-		c.Part = m.Days < int64(m.Start.AddDate(0, 1, -1).Day())
+		days := m.Start.AddDate(0, 1, -1).Day()
+		c.Part = m.SearchDays < days
 		if byMoney {
+			c.Part = m.AnalyticsDays < days
 			c.Value, c.Text = float64(m.Cents), n.Money(m.Cents)
 			c.Lines = []string{n.N(m.Orders, "order"), n.N(m.Clicks, "click")}
 		} else {
@@ -630,7 +634,7 @@ func (s *server) checkShop(r *http.Request, p *checkPage) error {
 			return err
 		}
 		for _, month := range slices.Backward(months) {
-			if month.Days < int64(month.Start.AddDate(0, 1, -1).Day()) {
+			if month.AnalyticsDays < month.Start.AddDate(0, 1, -1).Day() {
 				continue // the shop's report for a part of a month would not match
 			}
 			line := shopLine{Month: month}
@@ -696,6 +700,8 @@ func (s *server) saveShop(w http.ResponseWriter, r *http.Request, v view) error 
 	if err := r.ParseForm(); err != nil {
 		return err
 	}
+	var months []store.ShopMonth
+	var clear []time.Time
 	for name := range r.PostForm {
 		text, found := strings.CutPrefix(name, "orders-")
 		if !found {
@@ -705,28 +711,44 @@ func (s *server) saveShop(w http.ResponseWriter, r *http.Request, v view) error 
 		if err != nil {
 			continue
 		}
-		orders, hasOrders := readNumber(r.PostFormValue(name))
-		revenue, hasRevenue := readNumber(r.PostFormValue("revenue-" + text))
-		if orders < 0 || orders > 1e9 || revenue > 1e13 {
+		count := strings.TrimSpace(r.PostFormValue(name))
+		amount := strings.TrimSpace(r.PostFormValue("revenue-" + text))
+		if count == "" && amount == "" {
+			clear = append(clear, month)
 			continue
 		}
-		if err := s.Store.SaveShopMonth(r.Context(), v.Site.ID, store.ShopMonth{Month: month, Orders: int32(orders), Cents: int64(revenue * 100)}, !hasOrders && !hasRevenue); err != nil {
-			return err
+		orders, countOK := readNumber(count)
+		revenue, amountOK := readNumber(amount)
+		badCount := count != "" && (!countOK || orders < 0 || orders > 1e9 || math.Trunc(orders) != orders)
+		badAmount := amount != "" && (!amountOK || math.Abs(revenue) > 1e13)
+		if badCount || badAmount {
+			back(w, r, at(v.Site, "check"), "failed", "shop numbers")
+			return nil
 		}
+		months = append(months, store.ShopMonth{Month: month, Orders: int32(orders), Cents: int64(math.Round(revenue * 100))})
+	}
+	if err := s.Store.SaveShopMonths(r.Context(), v.Site.ID, months, clear); err != nil {
+		return err
 	}
 	back(w, r, at(v.Site, "check"), "done", "saved")
 	return nil
 }
 
+// Commas and dots can mark thousands or decimals, but not both in one number.
+var shopNumber = regexp.MustCompile(`^[+-]?(?:` +
+	`[0-9]+|[0-9]*[.,][0-9]{1,2}|` +
+	`[0-9]{1,3}(?:,[0-9]{3})+(?:\.[0-9]{1,2})?|` +
+	`[0-9]{1,3}(?:\.[0-9]{3})+(?:,[0-9]{1,2})?)$`)
+
 // readNumber understands 12,345.60 and 12 345,60.
 func readNumber(text string) (float64, bool) {
-	text = strings.Map(func(r rune) rune {
-		if r >= '0' && r <= '9' || r == '.' || r == ',' || r == '-' {
-			return r
-		}
-		return -1
-	}, text)
-	if text == "" {
+	text = strings.NewReplacer("−", "-", " ", "", nbsp, "", "\u202f", "").Replace(strings.TrimSpace(text))
+	const signs = "$€£₴"
+	text = strings.Trim(text, signs)
+	if rest, ok := strings.CutPrefix(text, "-"); ok {
+		text = "-" + strings.TrimLeft(rest, signs)
+	}
+	if !shopNumber.MatchString(text) {
 		return 0, false
 	}
 	point := strings.LastIndexAny(text, ".,")

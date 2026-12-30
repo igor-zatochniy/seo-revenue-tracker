@@ -117,6 +117,9 @@ func (p previewPage) List(names []string) string { return strings.Join(names, ",
 
 // In writes a sum in the currency of the payment.
 func (p previewPage) In(currency string, cents int64) string {
+	if cents%100 != 0 {
+		return money(p.Lang, currency, float64(cents), 2)
+	}
 	return money(p.Lang, currency, float64(cents), 0)
 }
 

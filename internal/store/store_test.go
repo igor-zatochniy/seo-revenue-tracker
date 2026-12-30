@@ -142,6 +142,19 @@ func TestFailedDayLeavesTheOldOne(t *testing.T) {
 	}
 }
 
+func TestMonthWithGapsInGA4(t *testing.T) {
+	s, ctx := storetest.Open(t), t.Context()
+	site := addSite(t, s, nil)
+	first, last := date("2026-11-01"), date("2026-11-30")
+	check(t, s.SaveLandingDays(ctx, site.ID, first, last.AddDate(0, 0, -1), nil, nil))
+	check(t, s.SaveSearchDay(ctx, site.ID, last, store.SearchTotal{Clicks: 1}, nil))
+	months, err := s.Months(ctx, site.ID, first, last)
+	check(t, err)
+	if len(months) != 1 || months[0].AnalyticsDays != 29 || months[0].SearchDays != 1 {
+		t.Errorf("a day of clicks cannot fill a gap in GA4: %+v", months)
+	}
+}
+
 func TestGA4PathFindsTheRightHost(t *testing.T) {
 	s, ctx := storetest.Open(t), t.Context()
 	site := addSite(t, s, nil)
@@ -453,12 +466,15 @@ func TestRuns(t *testing.T) {
 	if version, err := s.Version(ctx, site.ID); err != nil || version != id {
 		t.Errorf("version %d, %v", version, err)
 	}
-	check(t, s.SaveShopMonth(ctx, site.ID, store.ShopMonth{Month: day, Orders: 5, Cents: 100}, false))
-	check(t, s.SaveShopMonth(ctx, site.ID, store.ShopMonth{Month: day, Orders: 6, Cents: 200}, false))
+	check(t, s.SaveShopMonths(ctx, site.ID, []store.ShopMonth{{Month: day, Orders: 5, Cents: 100}}, nil))
+	check(t, s.SaveShopMonths(ctx, site.ID, []store.ShopMonth{{Month: day, Orders: 6, Cents: 200}}, nil))
+	if err := s.SaveShopMonths(ctx, site.ID, []store.ShopMonth{{Month: day, Orders: -1}}, []time.Time{day}); err == nil {
+		t.Error("negative orders should roll back the entire form")
+	}
 	if months, err := s.ShopMonths(ctx, site.ID); err != nil || len(months) != 1 || months[0].Orders != 6 {
 		t.Errorf("%+v, %v", months, err)
 	}
-	check(t, s.SaveShopMonth(ctx, site.ID, store.ShopMonth{Month: day}, true))
+	check(t, s.SaveShopMonths(ctx, site.ID, nil, []time.Time{day}))
 	if months, err := s.ShopMonths(ctx, site.ID); err != nil || len(months) != 0 {
 		t.Errorf("%+v, %v", months, err)
 	}

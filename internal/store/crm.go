@@ -23,11 +23,11 @@ type Imported struct {
 
 // Conflict is a payment that is known with other details.
 type Conflict struct {
-	Key                 string
-	OldCents, NewCents  int64
-	OldPosted, NewPoste time.Time
-	OldDeal, NewDeal    string
-	Currency            string
+	Key                      string
+	OldCents, NewCents       int64
+	OldPosted, NewPosted     time.Time
+	OldDeal, NewDeal         string
+	OldCurrency, NewCurrency string
 }
 
 // Where the money of a payment ends up.
@@ -192,7 +192,7 @@ func importPayments(ctx context.Context, tx pgx.Tx, site Site, payments []crm.Pa
 	if err := draft(ctx, tx, "payments", []string{"event_key", "deal_key", "posted_at", "cents", "currency"}, rows); err != nil {
 		return done, err
 	}
-	found, _ := tx.Query(ctx, `SELECT n.event_key, o.cents, n.cents, o.posted_at, n.posted_at, o.deal_key, n.deal_key, n.currency FROM draft n JOIN payments o ON o.site_id=$1 AND o.event_key=n.event_key
+	found, _ := tx.Query(ctx, `SELECT n.event_key, o.cents, n.cents, o.posted_at, n.posted_at, o.deal_key, n.deal_key, o.currency, n.currency FROM draft n JOIN payments o ON o.site_id=$1 AND o.event_key=n.event_key
 		WHERE (n.deal_key, n.posted_at, n.cents, n.currency) IS DISTINCT FROM (o.deal_key, o.posted_at, o.cents, o.currency) ORDER BY 1`, site.ID)
 	var err error
 	if done.Conflicts, err = pgx.CollectRows(found, pgx.RowToStructByPos[Conflict]); err != nil {

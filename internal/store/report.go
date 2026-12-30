@@ -170,15 +170,18 @@ func (s *Store) Sums(ctx context.Context, site int32, p Period) (Sums, error) {
 type Month struct {
 	Start time.Time
 	Sums
+	SearchDays, AnalyticsDays int
 }
 
-// Months adds up calendar months. Days counts the loaded ones.
+// Months counts loaded days separately. A gap in one source can be hidden
+// by a full month in the other.
 func (s *Store) Months(ctx context.Context, site int32, from, to time.Time) ([]Month, error) {
-	rows, _ := s.pool.Query(ctx, `SELECT date_trunc('month', day)::date, `+sumColumns+`, count(*) FILTER (WHERE clicks IS NOT NULL OR sessions IS NOT NULL)
+	rows, _ := s.pool.Query(ctx, `SELECT date_trunc('month', day)::date, `+sumColumns+`,
+		count(*) FILTER (WHERE clicks IS NOT NULL AND sessions IS NOT NULL), count(clicks), count(sessions)
 		FROM site_days WHERE site_id=$1 AND day BETWEEN $2 AND $3 GROUP BY 1 ORDER BY 1`, site, from, to)
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Month, error) {
 		var m Month
-		err := row.Scan(&m.Start, &m.Clicks, &m.Impressions, &m.Sessions, &m.Orders, &m.Cents, &m.AllSessions, &m.AllOrders, &m.AllCents, &m.Days)
+		err := row.Scan(&m.Start, &m.Clicks, &m.Impressions, &m.Sessions, &m.Orders, &m.Cents, &m.AllSessions, &m.AllOrders, &m.AllCents, &m.Days, &m.SearchDays, &m.AnalyticsDays)
 		return m, err
 	})
 }
@@ -289,13 +292,20 @@ func (s *Store) ShopMonths(ctx context.Context, site int32) ([]ShopMonth, error)
 	return pgx.CollectRows(rows, pgx.RowToStructByPos[ShopMonth])
 }
 
-// SaveShopMonth keeps a month of the shop. Without orders, the month goes away.
-func (s *Store) SaveShopMonth(ctx context.Context, site int32, m ShopMonth, clear bool) error {
-	if clear {
-		_, err := s.pool.Exec(ctx, "DELETE FROM shop_months WHERE site_id=$1 AND month=$2", site, m.Month)
-		return err
-	}
-	_, err := s.pool.Exec(ctx, `INSERT INTO shop_months (site_id, month, orders, cents) VALUES ($1,$2,$3,$4)
-		ON CONFLICT (site_id, month) DO UPDATE SET orders=excluded.orders, cents=excluded.cents`, site, m.Month, m.Orders, m.Cents)
-	return err
+// SaveShopMonths applies the entire form together, including cleared months.
+func (s *Store) SaveShopMonths(ctx context.Context, site int32, months []ShopMonth, clear []time.Time) error {
+	return s.inTx(ctx, func(tx pgx.Tx) error {
+		if len(clear) > 0 {
+			if _, err := tx.Exec(ctx, "DELETE FROM shop_months WHERE site_id=$1 AND month=ANY($2::date[])", site, clear); err != nil {
+				return err
+			}
+		}
+		for _, m := range months {
+			if _, err := tx.Exec(ctx, `INSERT INTO shop_months (site_id, month, orders, cents) VALUES ($1,$2,$3,$4)
+				ON CONFLICT (site_id, month) DO UPDATE SET orders=excluded.orders, cents=excluded.cents`, site, m.Month, m.Orders, m.Cents); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }

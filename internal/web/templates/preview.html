@@ -14,7 +14,10 @@
     <div><dt>{{$.T "row rejected"}}</dt><dd><strong{{if .Rejected}} class="bad"{{end}}>{{$.Num (len .Rejected)}}</strong></dd></div>
   </dl>
   {{if .Done.Places}}<h3>{{$.T "money goes"}}</h3><table class="affected"><tbody>{{range .Done.Places}}<tr><th scope="row">{{$.T (print "place " .Name)}}</th><td class="num">{{$.N .Events "payment"}}</td><td class="num">{{$.In .Currency .Net}}</td></tr>{{end}}</tbody></table>{{end}}
-  {{if .Done.Conflicts}}<h3>{{$.T "row conflicts"}}</h3><table class="affected"><tbody>{{range $.First .Done.Conflicts}}<tr><th scope="row">{{.Key}}</th><td class="num">{{$.In .Currency .OldCents}} → {{$.In .Currency .NewCents}}</td></tr>{{end}}</tbody></table>{{end}}
+  {{if .Done.Conflicts}}<h3>{{$.T "row conflicts"}}</h3><table class="affected"><tbody>{{range $.First .Done.Conflicts}}<tr><th scope="row">{{.Key}}</th><td class="num">{{$.In .OldCurrency .OldCents}} → {{$.In .NewCurrency .NewCents}}
+    {{if ne .OldDeal .NewDeal}}<small>deal_key · {{.OldDeal}} → {{.NewDeal}}</small>{{end}}
+    {{if not (.OldPosted.Equal .NewPosted)}}<small>posted_at · {{.OldPosted.UTC.Format "2006-01-02T15:04:05.999999Z07:00"}} → {{.NewPosted.UTC.Format "2006-01-02T15:04:05.999999Z07:00"}}</small>{{end}}
+  </td></tr>{{end}}</tbody></table>{{end}}
   {{if .Rejected}}<h3>{{$.T "row rejected"}}</h3><table class="affected"><tbody>{{range $.Few .Rejected}}<tr><th scope="row">{{$.T "line" (print .Line)}}</th><td>{{with .Column}}<code>{{.}}</code> {{end}}{{with .Value}}“{{.}}” {{end}}{{$.T (print "reason " .Reason)}}</td></tr>{{end}}</tbody></table>{{end}}
   {{with .Ignored}}<p class="hint">{{$.T "ignored" ($.List .)}}</p>{{end}}
   {{if .NoZone}}<p class="hint">{{$.T "no zone" ($.Num .NoZone) $.Site.TimeZone}}</p>{{end}}

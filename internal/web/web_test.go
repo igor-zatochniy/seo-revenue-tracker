@@ -283,7 +283,8 @@ func TestFromSignInToRevenue(t *testing.T) {
 	if sites, err := s.Sites(t.Context()); err != nil || len(sites) != 1 {
 		t.Errorf("%d sites, %v", len(sites), err)
 	}
-	month := time.Now().UTC().AddDate(0, -1, 0).Format("2006-01")
+	now := time.Now().UTC()
+	month := now.AddDate(0, 0, -now.Day()).Format("2006-01")
 	p.sees(p.send("/sites/1/shop", url.Values{"orders-" + month: {"100"}, "revenue-" + month: {"12 500,50"}}), `value="100"`, `value="12500.50"`)
 	p.sees(p.send("/connect/auditor", url.Values{"address": {"http://192.168.0.1:8080"}, "token": {"x"}}), "not an address on this computer")
 	p.sees(p.send("/connect/auditor", url.Values{"address": {"http://127.0.0.1:1"}, "token": {"secret-key"}}), "SEO Auditor does not answer")
@@ -303,6 +304,38 @@ func TestFromSignInToRevenue(t *testing.T) {
 	p.send("/sites/1/delete", url.Values{"sure": {"1"}})
 	if sites, err := s.Sites(t.Context()); err != nil || len(sites) != 0 {
 		t.Errorf("%d sites, %v", len(sites), err)
+	}
+}
+
+func TestShopFigures(t *testing.T) {
+	s := storetest.Open(t)
+	id, err := s.AddSite(t.Context(), store.Site{Name: "shop.example", Origin: "https://shop.example", Currency: "USD", TimeZone: "UTC", Money: store.MoneyGA4, WindowDays: 60})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := visit(t, New(Config{Store: s, Demo: true}))
+	save := func(orders, revenue string) string {
+		t.Helper()
+		return p.send("/sites/1/shop", url.Values{"orders-2026-11": {orders}, "revenue-2026-11": {revenue}})
+	}
+	check := func(cents int64) {
+		t.Helper()
+		months, err := s.ShopMonths(t.Context(), id)
+		if err != nil || len(months) != 1 || months[0].Orders != 2 || months[0].Cents != cents {
+			t.Errorf("want two orders and %d cents, got %+v, %v", cents, months, err)
+		}
+	}
+	save("2", "1,15")
+	check(115)
+	save("2", "−$0.29")
+	check(-29)
+	for _, invalid := range [][2]string{{"1.5", "10"}, {"", "oops"}, {"2", "1-2"}, {"2", "1.2.3"}} {
+		p.sees(save(invalid[0], invalid[1]), `role="alert"`)
+		check(-29)
+	}
+	save("", "")
+	if months, err := s.ShopMonths(t.Context(), id); err != nil || len(months) != 0 {
+		t.Errorf("empty fields should clear the month: %+v, %v", months, err)
 	}
 }
 
@@ -334,6 +367,8 @@ func TestCRMFiles(t *testing.T) {
 	p.sees(p.open("/sites/1/check"), "$1,400", "September 2026")
 	p.sees(p.send("/sites/1/until", url.Values{"until": {"2026-10-25"}}), "can be compared from")
 	p.sees(p.upload("/sites/1/files", "files", map[string]string{"payments.csv": "event_key,deal_key,kind,posted_at,amount_minor,currency\nE1,D9,payment,2026-09-12T12:00:00Z,70000,USD\n"}), "$600 → $700", "Take the new amounts")
+	p.sees(p.upload("/sites/1/files", "files", map[string]string{"payments.csv": "event_key,deal_key,kind,posted_at,amount_minor,currency\nE1,D10,payment,2026-09-13T12:00:00Z,60001,EUR\n"}),
+		"$600 → €600.01", "D9 → D10", "2026-09-12T12:00:00Z → 2026-09-13T12:00:00Z")
 }
 
 // Every reason has a text, and a long list opens on demand.

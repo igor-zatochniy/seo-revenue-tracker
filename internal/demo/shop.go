@@ -222,13 +222,15 @@ func fillShop(ctx context.Context, s *store.Store, today time.Time) error {
 	if err := s.SaveLandingDays(ctx, id, first, last, totals, landings); err != nil {
 		return err
 	}
+	var complete []store.ShopMonth
 	for month, m := range months {
 		if month.Before(first) || month.AddDate(0, 1, 0).After(today) {
 			continue // the shop adds up only whole months
 		}
-		if err := s.SaveShopMonth(ctx, id, *m, false); err != nil {
-			return err
-		}
+		complete = append(complete, *m)
+	}
+	if err := s.SaveShopMonths(ctx, id, complete, nil); err != nil {
+		return err
 	}
 	found, issues := shopAudit(today, list)
 	if err := s.SaveAudit(ctx, id, found, issues); err != nil {
