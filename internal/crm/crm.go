@@ -68,6 +68,7 @@ const (
 	ReasonKind     = "kind"     // neither payment nor refund
 	ReasonCurrency = "currency" // not a code like USD
 	ReasonRow      = "row"      // another number of cells than in the first row
+	ReasonNUL      = "nul"      // PostgreSQL text cannot contain a zero byte
 	ReasonTwice    = "twice"    // the same payment with another amount in the same file
 )
 
@@ -96,6 +97,9 @@ func (f *File) Len() int { return len(f.Leads) + len(f.Deals) + len(f.Payments) 
 
 // ErrUnknown means that the first row does not name the columns of any known file.
 var ErrUnknown = errors.New("the first row does not look like leads, deals, or payments")
+
+// ErrDuplicateColumn means that two cells could supply the same saved field.
+var ErrDuplicateColumn = errors.New("a column used by the import appears twice")
 
 // ErrEncoding means that the file is not in UTF-8.
 var ErrEncoding = errors.New("the file is not in UTF-8")
@@ -133,7 +137,7 @@ func Read(r io.Reader, zone *time.Location) (*File, error) {
 	reader.Comma = separator(raw)
 	reader.FieldsPerRecord = -1
 	reader.LazyQuotes = true
-	reader.TrimLeadingSpace = true
+	reader.TrimLeadingSpace = reader.Comma != '\t' // trimming tabs would swallow empty cells
 	header, err := reader.Read()
 	if err != nil {
 		return nil, ErrUnknown
@@ -152,8 +156,12 @@ func Read(r io.Reader, zone *time.Location) (*File, error) {
 	if t.file.Kind == "" {
 		return nil, ErrUnknown
 	}
-	for _, name := range header {
-		if name != "" && !slices.Contains(columns[t.file.Kind], name) {
+	for i, name := range header {
+		if slices.Contains(columns[t.file.Kind], name) {
+			if t.place[name] != i {
+				return nil, ErrDuplicateColumn
+			}
+		} else if name != "" {
 			t.file.Ignored = append(t.file.Ignored, name)
 		}
 	}
@@ -162,10 +170,10 @@ func Read(r io.Reader, zone *time.Location) (*File, error) {
 		if errors.Is(err, io.EOF) {
 			break
 		}
-		t.line, _ = reader.FieldPos(0)
 		if err != nil {
-			return nil, fmt.Errorf("line %d: %w", t.line, err)
+			return nil, fmt.Errorf("read CSV: %w", err)
 		}
+		t.line, _ = reader.FieldPos(0)
 		if len(row) == 1 && strings.TrimSpace(row[0]) == "" {
 			continue
 		}
@@ -182,7 +190,8 @@ func Read(r io.Reader, zone *time.Location) (*File, error) {
 // separator guesses between a comma, a semicolon, and a tab. Excel saves with a
 // semicolon where a comma stands in numbers.
 func separator(raw []byte) rune {
-	first, _, _ := bytes.Cut(raw, []byte("\n"))
+	// Ignore the same leading blank lines that csv.Reader skips.
+	first, _, _ := bytes.Cut(bytes.TrimLeft(raw, "\r\n"), []byte("\n"))
 	best, most := ',', bytes.Count(first, []byte(","))
 	for _, r := range []rune{';', '\t'} {
 		if n := bytes.Count(first, []byte(string(r))); n > most {
@@ -208,6 +217,12 @@ func (t *table) read() {
 		t.seen = map[string]int{}
 	}
 	f := &t.file
+	for _, name := range columns[f.Kind] {
+		if strings.IndexByte(t.text(name), 0) >= 0 {
+			f.Rejected = append(f.Rejected, Rejected{Line: t.line, Column: name, Reason: ReasonNUL})
+			return
+		}
+	}
 	switch f.Kind {
 	case Leads:
 		lead := Lead{Key: t.must("lead_key"), Created: t.date("created_at"), Source: strings.ToLower(t.text("source")), Medium: strings.ToLower(t.text("medium")),

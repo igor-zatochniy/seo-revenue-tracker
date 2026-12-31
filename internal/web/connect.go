@@ -241,15 +241,9 @@ func (s *server) addSite(w http.ResponseWriter, r *http.Request) {
 		back(w, r, "/connect", "", "")
 		return
 	}
-	for _, property := range list.analytics {
-		if property.Name == r.FormValue("analytics") {
-			details, err := s.Google.AnalyticsDetails(r.Context(), property.Name)
-			if err != nil {
-				back(w, r, "/connect", "failed", "problem "+google.KindOf(err))
-				return
-			}
-			site.Analytics, site.AnalyticsName, site.Currency, site.TimeZone = property.Name, property.Title, details.Currency, details.TimeZone
-		}
+	if problem := s.chooseAnalytics(r.Context(), &site, r.FormValue("analytics"), list.analytics); problem != "" {
+		back(w, r, "/connect", "failed", problem)
+		return
 	}
 	id, err := s.Store.AddSite(r.Context(), site)
 	if err != nil {
@@ -259,6 +253,28 @@ func (s *server) addSite(w http.ResponseWriter, r *http.Request) {
 	site.ID = id
 	s.Loader.Start(id)
 	http.Redirect(w, r, at(site, ""), http.StatusSeeOther)
+}
+
+// Only an explicit empty choice disconnects GA4. Access to a property may
+// have changed while the form was open.
+func (s *server) chooseAnalytics(ctx context.Context, site *store.Site, choice string, properties []google.AnalyticsProperty) string {
+	if choice == "" {
+		site.Analytics, site.AnalyticsName, site.AnalyticsHost, site.QueryPages = "", "", "", false
+		return ""
+	}
+	for _, property := range properties {
+		if property.Name != choice {
+			continue
+		}
+		details, err := s.Google.AnalyticsDetails(ctx, choice)
+		if err != nil {
+			return "problem " + google.KindOf(err)
+		}
+		site.Analytics, site.AnalyticsName, site.Currency, site.TimeZone = choice, property.Title, details.Currency, details.TimeZone
+		site.AnalyticsHost, site.QueryPages = "", false
+		return ""
+	}
+	return "property missing"
 }
 
 // zoneHere is the time zone of this computer, if it has a name.
@@ -414,18 +430,18 @@ func (s *server) saveSettings(w http.ResponseWriter, r *http.Request, v view) er
 		return nil
 	}
 	if chosen, sent := r.PostForm["analytics"]; sent && !s.Demo && chosen[0] != site.Analytics {
-		site.Analytics, site.AnalyticsName, site.AnalyticsHost, site.QueryPages = "", "", "", false
-		list, _ := s.offered(r.Context())
-		for _, property := range list.analytics {
-			if property.Name != chosen[0] {
-				continue
-			}
-			details, err := s.Google.AnalyticsDetails(r.Context(), property.Name)
-			if err != nil {
-				back(w, r, at(site, "settings"), "failed", "problem "+google.KindOf(err))
+		var list offers
+		if chosen[0] != "" {
+			var troubles []error
+			list, troubles = s.offered(r.Context())
+			if len(troubles) != 0 && len(list.analytics) == 0 {
+				back(w, r, at(site, "settings"), "failed", "problem "+google.KindOf(troubles[0]))
 				return nil
 			}
-			site.Analytics, site.AnalyticsName, site.TimeZone, site.Currency = property.Name, property.Title, details.TimeZone, details.Currency
+		}
+		if problem := s.chooseAnalytics(r.Context(), &site, chosen[0], list.analytics); problem != "" {
+			back(w, r, at(site, "settings"), "failed", problem)
+			return nil
 		}
 	}
 	reload := site.Analytics != "" && (site.Analytics != v.Site.Analytics || site.Currency != v.Site.Currency)

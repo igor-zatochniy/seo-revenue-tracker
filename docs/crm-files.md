@@ -6,13 +6,13 @@ Do not export names, phones, or emails. The program does not need them and leave
 
 ## All files
 
-- UTF-8, one row for the names of the columns, then one row for each record. The order of the columns does not matter.
+- UTF-8, one row for the names of the columns, then one row for each record. The order of the columns does not matter. Give each imported column a unique name. For example, two `amount_minor` columns make the payment amount ambiguous and the file is rejected.
 - Commas, semicolons, or tabs between the cells. The program finds out itself.
 - Dates like `2026-09-01T10:00:00Z` or `2026-09-01T13:00:00+03:00`. A date without a time zone counts in the zone of the site.
 - Money in the smallest unit of the currency, as a whole number: `149900` is 1,499.00.
 - A key is the ID of the record in the CRM. It must stay the same in every export: that is how the program knows that it has seen the record.
 
-The same file can be loaded many times. It adds nothing twice.
+The same file can be loaded many times. It adds nothing twice. If a field contains a zero byte, the preview identifies the row and column so you can correct the export. Other valid rows can still be imported.
 
 ## leads.csv
 

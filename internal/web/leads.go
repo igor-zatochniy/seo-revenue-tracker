@@ -107,6 +107,8 @@ func (s *server) takeFiles(w http.ResponseWriter, r *http.Request, v view) error
 		switch {
 		case errors.Is(err, crm.ErrUnknown):
 			next.Failed = v.T("file unknown")
+		case errors.Is(err, crm.ErrDuplicateColumn):
+			next.Failed = v.T("file duplicate")
 		case errors.Is(err, crm.ErrEncoding):
 			next.Failed = v.T("file encoding")
 		case errors.Is(err, crm.ErrTooLarge):

@@ -274,6 +274,11 @@ func TestFromSignInToRevenue(t *testing.T) {
 	if strings.Contains(signed, "the-code") {
 		t.Error("the code of the sign-in is left on the page")
 	}
+	// A form left open while access changes must not silently create a site without GA4.
+	p.sees(p.send("/connect/site", url.Values{"search": {"sc-domain:my-shop.example"}, "analytics": {"properties/99"}}), `role="alert"`)
+	if sites, err := s.Sites(t.Context()); err != nil || len(sites) != 0 {
+		t.Fatalf("unexpected site after choosing an unavailable property: %v, %v", sites, err)
+	}
 	summary := p.send("/connect/site", url.Values{"search": {"sc-domain:my-shop.example"}, "analytics": {"properties/2"}})
 	p.sees(summary, "my-shop.example", "7,000 zł", "Revenue from Google by month")
 	p.sees(p.open("/sites/1/pages"), "/boots/")
@@ -305,6 +310,42 @@ func TestFromSignInToRevenue(t *testing.T) {
 	if sites, err := s.Sites(t.Context()); err != nil || len(sites) != 0 {
 		t.Errorf("%d sites, %v", len(sites), err)
 	}
+}
+
+func TestUnavailablePropertyKeepsSavedDays(t *testing.T) {
+	s, ctx := storetest.Open(t), t.Context()
+	site := store.Site{Name: "shop.example", Origin: "https://shop.example", Currency: "USD", TimeZone: "UTC", Money: store.MoneyGA4, WindowDays: 60, Analytics: "properties/1"}
+	id, err := s.AddSite(ctx, site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	day := time.Date(2026, 10, 15, 0, 0, 0, 0, time.UTC)
+	if err := s.SaveLandingDays(ctx, id, day, day, []store.LandingTotal{{Day: day, Orders: 1, Cents: 1234}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	account, err := google.Open(filepath.Join(t.TempDir(), "google.json"), fake.Start(t.Cleanup).Endpoints())
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := visit(t, New(Config{Store: s, Google: account}))
+	save := func(property string) string {
+		return p.send("/sites/1/settings", url.Values{"currency": {"USD"}, "zone": {"UTC"}, "analytics": {property}})
+	}
+	check := func(want string, cents int64) {
+		t.Helper()
+		saved, err := s.Site(ctx, id)
+		if err != nil || saved.Analytics != want {
+			t.Errorf("property %q, want %q, %v", saved.Analytics, want, err)
+		}
+		sums, err := s.Sums(ctx, id, store.Period{From: day, To: day})
+		if err != nil || sums.Cents != cents {
+			t.Errorf("revenue %d, want %d, %v", sums.Cents, cents, err)
+		}
+	}
+	p.sees(save("properties/99"), `role="alert"`)
+	check("properties/1", 1234)
+	p.sees(save(""), "Saved")
+	check("", 0)
 }
 
 func TestShopFigures(t *testing.T) {
