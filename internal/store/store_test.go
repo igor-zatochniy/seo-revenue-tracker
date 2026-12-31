@@ -448,6 +448,24 @@ func TestAnotherPropertyForgetsTheOldMoney(t *testing.T) {
 	}
 }
 
+func TestRunsFinishingOutOfOrder(t *testing.T) {
+	s, ctx := storetest.Open(t), t.Context()
+	site := addSite(t, s, nil)
+	first, err := s.StartRun(ctx, site.ID, store.SearchConsole)
+	check(t, err)
+	second, err := s.StartRun(ctx, site.ID, store.Auditor)
+	check(t, err)
+	check(t, s.FinishRun(ctx, store.Run{ID: second}))
+	before, err := s.Version(ctx, site.ID)
+	check(t, err)
+	check(t, s.FinishRun(ctx, store.Run{ID: first}))
+	after, err := s.Version(ctx, site.ID)
+	check(t, err)
+	if after == before {
+		t.Error("the cached report would miss the completed Search Console load")
+	}
+}
+
 func TestRuns(t *testing.T) {
 	s, ctx := storetest.Open(t), t.Context()
 	site := addSite(t, s, nil)

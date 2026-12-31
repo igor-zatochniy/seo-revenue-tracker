@@ -62,9 +62,10 @@ func (s *Store) LastRuns(ctx context.Context, site int32) (map[string]Run, error
 	return found, err
 }
 
-// Version changes whenever new data has come, so reports can be kept until then.
+// Version counts completed loads. A long load can finish after another one
+// with a higher ID, and both must invalidate the cached report.
 func (s *Store) Version(ctx context.Context, site int32) (int32, error) {
 	var version int32
-	err := s.pool.QueryRow(ctx, "SELECT coalesce(max(id), 0) FROM import_runs WHERE site_id=$1 AND finished_at IS NOT NULL", site).Scan(&version)
+	err := s.pool.QueryRow(ctx, "SELECT count(*) FROM import_runs WHERE site_id=$1 AND finished_at IS NOT NULL", site).Scan(&version)
 	return version, err
 }
