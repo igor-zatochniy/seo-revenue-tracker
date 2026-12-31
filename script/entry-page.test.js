@@ -7,7 +7,8 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const code = fs.readFileSync(path.join(__dirname, "entry-page.js"), "utf8");
-const names = ["entry_status", "entry_page", "entry_source", "entry_medium", "entry_first_page", "entry_first_source", "entry_session_page", "entry_session_source"];
+const names = ["entry_status", ...["entry_", "entry_first_", "entry_session_"].flatMap(prefix =>
+  ["page", "source", "medium", "at"].map(key => prefix + key))];
 
 // Browser keeps cookies between pages, as a real one does, and lets the clock run.
 class Browser {
@@ -19,8 +20,8 @@ class Browser {
     const root = {querySelectorAll: selector => { const field = browser.fields[selector.match(/name="(\w+)"/)[1]]; return field ? [field] : []; }};
     const document = {...root, referrer, readyState: "complete", currentScript: {dataset: this.set},
       addEventListener: (name, act) => { listeners[name] = act; },
-      get cookie() { return browser.jar; },
-      set cookie(text) { browser.jar = /max-age=0/.test(text) ? "" : text.split(";")[0]; }};
+      get cookie() { if (browser.blocked) throw new Error("cookies blocked"); return browser.jar; },
+      set cookie(text) { if (browser.blocked) throw new Error("cookies blocked"); browser.jar = /max-age=0/.test(text) ? "" : text.split(";")[0]; }};
     class Clock extends Date { constructor(...args) { super(...(args.length ? args : [browser.time])); } static now() { return browser.time; } }
     const window = {};
     vm.runInNewContext(code, {window, document, location: url, URL, URLSearchParams, Date: Clock});
@@ -78,6 +79,38 @@ test("consent on a later page does not invent a source", () => {
   assert.deepEqual(last(b.lead), ["", "", ""]);
 });
 
+test("withdrawing consent clears every field, including fields restored before submit", () => {
+  const b = new Browser(true).open(site + "/erp/", google);
+  const previous = b.lead;
+  b.window.entryPage.deny();
+  const empty = Object.fromEntries(names.map(key => [key, key === "entry_status" ? "no_consent" : ""]));
+  assert.deepEqual(b.lead, empty);
+  for (const name of names) b.fields[name].value = previous[name];
+  b.submit();
+  assert.deepEqual(b.lead, empty);
+  assert.deepEqual(Object.keys(b.window.entryPage.values()), ["entry_status"]);
+});
+
+test("blocked cookies do not break the form or prevent withdrawal", () => {
+  const b = new Browser(true);
+  b.blocked = true;
+  b.open(site + "/erp/", google);
+  assert.deepEqual(last(b.lead), ["google", "organic", site + "/erp/"]);
+  b.window.entryPage.deny();
+  assert.equal(b.lead.entry_status, "no_consent");
+  assert.equal(b.lead.entry_source, "");
+});
+
+test("after thirty idle minutes an internal click starts a new session", () => {
+  const b = new Browser(true).open(site + "/erp/", google);
+  b.wait(29).open(site + "/pricing/", site + "/erp/");
+  assert.equal(b.lead.entry_session_page, site + "/erp/");
+  b.wait(30).open(site + "/contact/", site + "/pricing/");
+  assert.equal(b.lead.entry_session_page, site + "/contact/");
+  assert.equal(b.lead.entry_session_source, "(direct)");
+  assert.deepEqual(last(b.lead), ["google", "organic", site + "/erp/"]);
+});
+
 test("other sites and other engines", () => {
   assert.deepEqual(last(new Browser(true).open(site + "/a", "https://www.partner.example/list").lead), ["partner.example", "referral", site + "/a"]);
   assert.deepEqual(last(new Browser(true).open(site + "/a", "https://www.google.com.ua/").lead), ["google", "organic", site + "/a"]);
@@ -101,7 +134,10 @@ test("a form that appears later gets values when it is sent", () => {
 });
 
 test("a broken cookie does not break the page", () => {
-  const b = new Browser(true);
-  b.jar = "entry_page=%7Bbroken";
-  assert.deepEqual(last(b.open(site + "/erp/", google).lead), ["google", "organic", site + "/erp/"]);
+  for (const value of ["{broken", "null", "false", "123", "[]"]) {
+    const b = new Browser(true);
+    b.jar = "entry_page=" + encodeURIComponent(value);
+    b.open(site + "/erp/", google).open(site + "/contact/", site + "/erp/");
+    assert.deepEqual(last(b.lead), ["google", "organic", site + "/erp/"]);
+  }
 });

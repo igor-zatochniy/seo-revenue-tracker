@@ -56,12 +56,18 @@
   }
 
   function read() {
-    var match = document.cookie.match(new RegExp("(?:^|; )" + COOKIE + "=([^;]*)"));
-    try { return match ? JSON.parse(decodeURIComponent(match[1])) : {}; } catch (e) { return {}; }
+    try {
+      var match = document.cookie.match(new RegExp("(?:^|;\\s*)" + COOKIE + "=([^;]*)"));
+      var saved = match && JSON.parse(decodeURIComponent(match[1]));
+      return saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
+    } catch (e) { return {}; }
   }
   function write(state) {
-    document.cookie = COOKIE + "=" + encodeURIComponent(JSON.stringify(state)) + "; path=/; max-age=" + DAYS * 86400 + "; samesite=lax" +
-      (location.protocol === "https:" ? "; secure" : "") + (set.domain ? "; domain=" + set.domain : "");
+    try {
+      var value = state ? encodeURIComponent(JSON.stringify(state)) : "";
+      document.cookie = COOKIE + "=" + value + "; path=/; max-age=" + (state ? DAYS * 86400 : 0) + "; samesite=lax" +
+        (location.protocol === "https:" ? "; secure" : "") + (set.domain ? "; domain=" + set.domain : "");
+    } catch (e) { /* With cookies blocked the visit stays on this page only. */ }
   }
 
   var now = visit(), state = {};
@@ -70,12 +76,16 @@
   // the same way, so the channels agree.
   function remember() {
     state = read();
-    var time = Date.now(), fresh = !state.seen || time - state.seen > SESSION_MINUTES * 60000;
-    var direct = !now || now.source === "(direct)";
-    if (now && (fresh || !direct)) {
-      state.session = now;
-      if (!state.first) state.first = now;
-      if (!direct || !state.last) state.last = now;
+    var time = Date.now(), fresh = !state.seen || time - state.seen >= SESSION_MINUTES * 60000;
+    var entry = now;
+    if (!entry && fresh && state.session) {
+      // An internal link after a long pause starts a visit without a new channel.
+      entry = {page: cut(location.origin + location.pathname), at: new Date().toISOString().replace(/\.\d+/, ""), source: "(direct)", medium: "(none)"};
+    }
+    if (entry && (fresh || entry.source !== "(direct)")) {
+      state.session = entry;
+      if (!state.first) state.first = entry;
+      if (entry.source !== "(direct)" || !state.last) state.last = entry;
     }
     if (!now && !state.session) { // consent came on a later page, so the beginning is unknown
       state.session = state.first = state.last = {page: "", at: new Date().toISOString().replace(/\.\d+/, ""), source: "", medium: ""};
@@ -85,10 +95,9 @@
   }
 
   function values() {
-    if (!consent) return {entry_status: "no_consent"};
-    var all = {entry_status: "ok"}, names = {last: "entry_", first: "entry_first_", session: "entry_session_"};
+    var all = {entry_status: consent ? "ok" : "no_consent"}, names = {last: "entry_", first: "entry_first_", session: "entry_session_"};
     for (var kind in names) {
-      var v = state[kind] || {};
+      var v = consent && state[kind] || {};
       all[names[kind] + "page"] = v.page || "";
       all[names[kind] + "source"] = v.source || "";
       all[names[kind] + "medium"] = v.medium || "";
@@ -100,6 +109,7 @@
   // Only fields that the form has already get values: nothing is added to a form
   // that does not ask for it.
   function fill(root) {
+    // A form may still hold values filled before the visitor withdrew consent.
     var all = values();
     for (var name in all) {
       var fields = root.querySelectorAll('input[name="' + name + '"],input[data-entry="' + name + '"]');
@@ -112,10 +122,10 @@
     allow: function () { consent = true; start(); },
     deny: function () {
       consent = false; state = {};
-      document.cookie = COOKIE + "=; path=/; max-age=0" + (set.domain ? "; domain=" + set.domain : "");
+      write(null);
       fill(document);
     },
-    values: values
+    values: function () { return consent ? values() : {entry_status: "no_consent"}; }
   };
   // A form can appear later, for example in a window, so its fields get values
   // once more at the moment of sending, before anybody else reads them.

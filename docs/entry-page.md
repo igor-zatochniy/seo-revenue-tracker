@@ -37,6 +37,8 @@ window.entryPage.deny();  // the visitor refused: the cookie is deleted
 
 If the visitor agrees on a later page, the beginning of the visit is unknown and the script says so instead of naming a wrong page.
 
+If the visitor withdraws consent, the script clears the visit fields in the form and sets `entry_status` to `no_consent`. It clears them again on submit in case the browser restored old values. If the browser blocks cookies, a visit with consent can still fill a form on the current page.
+
 ## Subdomains
 
 If the forms are on another subdomain, add `data-domain="example.com"` to the script on all of them. The cookie is then shared.
@@ -52,7 +54,7 @@ If the forms are on another subdomain, add `data-domain="example.com"` to the sc
 
 - Pages are kept without parameters, so that nothing private gets into the CRM by accident.
 - `utm_source` and `utm_medium` come first. Then marks of ads (`gclid`, `msclkid`, and others), because a click on an ad also comes from google.com. Then the referrer.
-- A visit ends after 30 minutes without a page view.
+- A visit ends after 30 minutes without a page view. An internal link after that pause starts a new direct visit. The last search or campaign stays in `entry_source` and `entry_medium`.
 
 ## Try it before you trust it
 
