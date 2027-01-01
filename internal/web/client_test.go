@@ -3,6 +3,7 @@ package web
 import (
 	"fmt"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -87,5 +88,31 @@ func TestFixesApart(t *testing.T) {
 	p.sees(byPages, `id="security_headers"`, "not in the order by money", "no. 1 by money")
 	if strings.Contains(byPages, "Not about revenue") {
 		t.Error("by pages, everything is in one list")
+	}
+}
+
+// A link to a problem leads to a place that exists, doubts included.
+func TestLinksToFixes(t *testing.T) {
+	s := storetest.Open(t)
+	if err := demo.Fill(t.Context(), s, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	p := visit(t, New(Config{Store: s, Demo: true}))
+	fixes := p.open("/sites/1/fixes")
+	screens := []string{p.open("/sites/1")}
+	for _, page := range regexp.MustCompile(`/sites/1/pages/\d+`).FindAllString(fixes, -1) {
+		screens = append(screens, p.open(page))
+	}
+	codes := map[string]bool{}
+	for _, code := range regexp.MustCompile(`/sites/1/fixes#([^"]+)"`).FindAllStringSubmatch(strings.Join(screens, ""), -1) {
+		codes[code[1]] = true
+	}
+	if len(codes) < 9 {
+		t.Errorf("%d links to problems, want all of them", len(codes))
+	}
+	for code := range codes {
+		if strings.Count(fixes, `id="`+code+`"`) != 1 {
+			t.Errorf("a link leads to #%s, and the fixes have no such place", code)
+		}
 	}
 }

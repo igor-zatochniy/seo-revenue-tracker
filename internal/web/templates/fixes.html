@@ -45,7 +45,7 @@
 {{if .Doubts}}
 <section>
   <h2>{{.T "review"}}</h2><p class="muted">{{.T "review text"}}</p>
-  <div class="scroll"><table class="affected"><tbody>{{range .Doubts}}{{$fix := .}}{{range .Top}}<tr><th scope="row"><a href="/sites/{{$.Site.ID}}/pages/{{.ID}}">{{.Path}}</a></th><td>{{$.Kind $fix.Kind $fix.Title}}</td><td class="num">{{$.Worth .Month}}</td></tr>{{end}}{{end}}</tbody></table></div>
+  <div class="scroll"><table class="affected"><tbody>{{range .Doubts}}{{$fix := .}}{{range $i, $_ := .Top}}<tr{{if not $i}} id="{{$fix.Code}}"{{end}}><th scope="row"><a href="/sites/{{$.Site.ID}}/pages/{{.ID}}">{{.Path}}</a></th><td>{{$.Kind $fix.Kind $fix.Title}}</td><td class="num">{{$.Worth .Month}}</td></tr>{{end}}{{end}}</tbody></table></div>
 </section>
 {{end}}
 {{end}}

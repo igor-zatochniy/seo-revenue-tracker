@@ -174,7 +174,7 @@ tbody th{overflow-wrap:anywhere;min-width:180px;font-weight:500}tbody th small{d
 .fix summary small{display:block}.fix .place{font:200 54px/1 var(--display);letter-spacing:-.05em;color:var(--mid)}.hot .place{color:var(--loss)}.fix .what strong{display:block;font-size:20px;line-height:1.35;font-weight:500;letter-spacing:-.01em}.fix .worth,.fix .points{text-align:right}.fix .worth strong{display:block;font:300 30px/1.15 var(--display);letter-spacing:-.04em;white-space:nowrap}.fix .points strong{font-size:17px}
 .points svg{display:block;margin-top:8px;transform:scaleX(-1)}.points .fill{fill:var(--mid)}.hot .points .fill{fill:var(--loss)}
 .aside .fix>summary{grid-template-columns:minmax(0,1fr)}.aside .inside{padding-left:0}
-.fix:target>summary{box-shadow:inset 3px 0 var(--mid);padding-left:18px}
+tr:target{background:var(--raised)}.fix:target>summary{box-shadow:inset 3px 0 var(--mid);padding-left:18px}
 .inside{padding:4px 0 32px 92px}.inside p{color:var(--soft)}.inside h3{margin-top:22px}
 
 /* Check */
