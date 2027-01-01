@@ -1,5 +1,7 @@
 # SEO Revenue Tracker
 
+**[Open the live demo](https://igor-zatochniy.github.io/portfolio/seo-revenue-tracker/en/)** in the browser, nothing to install. Ukrainian: [відкрити демо](https://igor-zatochniy.github.io/portfolio/seo-revenue-tracker/).
+
 [![CI](https://github.com/igor-zatochniy/seo-revenue-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/igor-zatochniy/seo-revenue-tracker/actions/workflows/ci.yml)
 
 A site audit gives a list of a hundred mistakes and no answer to the first question: which one costs money? SEO Revenue Tracker takes clicks from Search Console and orders from GA4, counts what every page brings from Google in an ordinary month, and puts the findings of [SEO Auditor](https://github.com/igor-zatochniy/seo-auditor) in the order of that money.
@@ -9,6 +11,8 @@ A site audit gives a list of a hundred mistakes and no answer to the first quest
 It runs on your own computer. The data goes from Google straight to a database beside the program and nowhere else.
 
 ## Try it without Google
+
+**In the browser.** The [live demo](https://igor-zatochniy.github.io/portfolio/seo-revenue-tracker/en/) has all the screens of a made-up shop and a B2B company. Forms need the program itself.
 
 **Windows.** Download `SEO-Revenue-Tracker-…-setup.exe` from the [latest release](https://github.com/igor-zatochniy/seo-revenue-tracker/releases/latest) and start it. It needs no rights of an administrator and brings everything along, PostgreSQL included. The demo is in the Start menu. The installer is not signed, so Windows may show "Windows protected your PC": press **More info**, then **Run anyway**.
 
@@ -39,6 +43,12 @@ Orders of a single page are too few to notice that something broke, and clicks a
 ![Fixes by money: a closed page is first, although it is number 10 by the share of pages](docs/fixes.png)
 
 In this example one page of a shop got `noindex` by mistake. By the share of pages it is number 10, because it is one page of five hundred. By money it is number 1.
+
+What does not touch the money stands apart, below the list. Google does not rank pages by security headers, so they have no place in that order, though they are worth adding.
+
+**Client report.** One button on the summary makes a report for the owner of the site: what Google brings, up to ten fixes in the order of revenue with what to do and why, and the pages that lost visitors. Your name and contact are at the top and at the end. Another button saves it as a PDF.
+
+![The first page of a client report: revenue from Google and the first two of nine fixes in the order of revenue](docs/report.png)
 
 **Leads and deals.** For a site that sells after a conversation: leads, deals, and payments from the CRM. Groups of leads get the same time to pay, so a recent group does not look worse only because it is recent.
 
