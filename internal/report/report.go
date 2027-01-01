@@ -364,7 +364,7 @@ func LastGroups(ctx context.Context, s *store.Store, site store.Site, window int
 	if site.PaymentsUntil == nil {
 		return nil, nil, nil
 	}
-	closed := site.PaymentsUntil.AddDate(0, 0, -window)
+	closed := site.LastClosedDay(window)
 	to := closed
 	if last != nil && last.Before(closed) {
 		to = *last
@@ -372,7 +372,7 @@ func LastGroups(ctx context.Context, s *store.Store, site store.Site, window int
 	g := &Groups{Window: window, Now: store.Period{From: to.AddDate(0, 0, 1-fourWeeks), To: to}}
 	g.Before = g.Now.Before()
 	if g.Before.From.Before(*span.FirstLead) {
-		ready := span.FirstLead.AddDate(0, 0, 2*fourWeeks-1+window)
+		ready := site.PaymentsNeeded(span.FirstLead.AddDate(0, 0, 2*fourWeeks-1), window)
 		return nil, &ready, nil
 	}
 	before, err := s.Group(ctx, site, g.Before, window)

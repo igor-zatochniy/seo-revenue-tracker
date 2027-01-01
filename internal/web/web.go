@@ -204,7 +204,7 @@ func (v view) Month(t time.Time) string {
 	return fullMonths[v.Lang][t.Month()-1] + nbsp + strconv.Itoa(t.Year())
 }
 
-// Money rounds to whole units. Cents matter only for the price of a click.
+// Money rounds summary figures to whole units.
 func (v view) Money(cents any) string {
 	switch c := cents.(type) {
 	case float64:

@@ -162,6 +162,42 @@ func TestCompany(t *testing.T) {
 	}
 }
 
+func TestFullPaymentWindowAcrossClockChange(t *testing.T) {
+	ctx, s := t.Context(), storetest.Open(t)
+	until := time.Date(2026, 3, 30, 0, 0, 0, 0, time.UTC)
+	site := store.Site{Name: "shop.example", Origin: "https://shop.example", Currency: "USD", TimeZone: "Europe/Warsaw",
+		Money: store.MoneyCRM, WindowDays: 30, PaymentsUntil: &until}
+	var err error
+	site.ID, err = s.AddSite(ctx, site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The 56th day ends with a 23:30 lead. Its 720 hours run until
+	// 00:30 on 31 March because Warsaw skips an hour on 29 March.
+	first := time.Date(2026, 1, 4, 0, 0, 0, 0, time.UTC)
+	late := time.Date(2026, 2, 28, 22, 30, 0, 0, time.UTC)
+	leads := &crm.File{Kind: crm.Leads, Leads: []crm.Lead{
+		{Key: "first", Source: "google", Medium: "organic", Created: first, Updated: first},
+		{Key: "late", Source: "google", Medium: "organic", Created: late, Updated: late},
+	}}
+	if _, err := s.Import(ctx, site, []*crm.File{leads}, true, false); err != nil {
+		t.Fatal(err)
+	}
+	span := store.Span{FirstLead: &first, FirstSearch: &first, LastSearch: &until}
+	if p := span.ValuePeriod(site); p.To.Format(time.DateOnly) != "2026-02-27" {
+		t.Errorf("page values include an incomplete day: %v", p)
+	}
+	g, ready, err := LastGroups(ctx, s, site, 30, nil)
+	if err != nil || g != nil || ready == nil || ready.Format(time.DateOnly) != "2026-03-31" {
+		t.Fatalf("expected to wait until 31 March, ready=%v, error=%v", ready, err)
+	}
+	site.PaymentsUntil = ready
+	g, _, err = LastGroups(ctx, s, site, 30, nil)
+	if err != nil || g == nil || g.Now.To.Format(time.DateOnly) != "2026-02-28" || g.Total.Now.Leads != 1 {
+		t.Fatalf("expected the last lead after its full window: %+v, %v", g, err)
+	}
+}
+
 func TestEmptySite(t *testing.T) {
 	s := storetest.Open(t)
 	id, err := s.AddSite(t.Context(), store.Site{Name: "new.example", Origin: "https://new.example", Currency: "USD", TimeZone: "UTC", Money: store.MoneyGA4, WindowDays: 60})

@@ -45,6 +45,26 @@ func TestReadsTheThreeFiles(t *testing.T) {
 	}
 }
 
+func TestInvalidPaymentTimes(t *testing.T) {
+	f := read(t, "event_key,deal_key,kind,posted_at,amount_minor,currency\n"+
+		"E1,D9,payment,2026-03-29T02:30,100,USD\n"+
+		"E2,D9,payment,2026-03-29T03:30:00+02:60,100,USD\n"+
+		"E3,D9,payment,2026-03-29T03:30:00+2400,100,USD\n"+
+		"E4,D9,payment,2026-03-29T3:30:00.125,100,USD\n"+
+		"E5,D9,payment,2026-03-29T02:30:00+01:00,100,USD\n")
+	if len(f.Payments) != 2 || len(f.Rejected) != 3 || f.NoZone != 1 {
+		t.Fatalf("invalid clock times accepted: %+v", f)
+	}
+	for i, row := range f.Rejected {
+		if row.Line != i+2 || row.Reason != ReasonDate || row.Column != "posted_at" {
+			t.Errorf("unexpected rejection: %+v", row)
+		}
+	}
+	if f.Payments[0].Posted.Format(time.RFC3339Nano) != "2026-03-29T01:30:00.125Z" || f.Payments[1].Posted.Format(time.RFC3339) != "2026-03-29T01:30:00Z" {
+		t.Errorf("wrong UTC times: %+v", f.Payments)
+	}
+}
+
 func TestTabSeparatedEmptyCells(t *testing.T) {
 	f := read(t, "lead_key\tcreated_at\tsource\tmedium\tlanding_url\tupdated_at\n"+
 		"L1\t2026-09-01\t\t\t\t2026-09-02\n"+

@@ -346,11 +346,7 @@ func (w *wrongHost) Error() string {
 }
 
 func (c *Collector) analytics(ctx context.Context, site *store.Site, run *store.Run) error {
-	zone, err := time.LoadLocation(site.TimeZone)
-	if err != nil {
-		zone = time.UTC
-	}
-	last := store.Day(c.now().In(zone)).AddDate(0, 0, -1)
+	last := store.Day(c.now().In(site.Location())).AddDate(0, 0, -1)
 	first := last.AddDate(0, -google.SearchHistory, 0)
 	loaded, err := c.store.LoadedDays(ctx, site.ID, store.Analytics)
 	if err != nil {

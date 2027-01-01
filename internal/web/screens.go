@@ -691,11 +691,6 @@ func (s *server) checkCompany(r *http.Request, p *checkPage) error {
 	return err
 }
 
-// In writes a sum in the currency of the payment, which may not be the one of the site.
-func (p checkPage) In(currency string, cents int64) string {
-	return money(p.Lang, currency, float64(cents), 0)
-}
-
 func (s *server) saveShop(w http.ResponseWriter, r *http.Request, v view) error {
 	if err := r.ParseForm(); err != nil {
 		return err

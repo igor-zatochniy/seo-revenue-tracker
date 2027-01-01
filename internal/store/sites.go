@@ -32,6 +32,15 @@ type Site struct {
 	PaymentsUntil *time.Time
 }
 
+// Location is the clock used for report dates and CRM timestamps without an offset.
+func (site Site) Location() *time.Location {
+	zone, err := time.LoadLocation(site.TimeZone)
+	if err != nil {
+		return time.UTC
+	}
+	return zone
+}
+
 const siteColumns = `id, name, origin, coalesce(search_console,'') AS search_console, coalesce(analytics,'') AS analytics,
 	coalesce(analytics_name,'') AS analytics_name, coalesce(analytics_host,'') AS analytics_host, query_pages, brand_split,
 	currency, time_zone, money, window_days, payments_until`

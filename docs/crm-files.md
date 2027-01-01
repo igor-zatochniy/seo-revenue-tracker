@@ -8,7 +8,7 @@ Do not export names, phones, or emails. The program does not need them and leave
 
 - UTF-8, one row for the names of the columns, then one row for each record. The order of the columns does not matter. Give each imported column a unique name. For example, two `amount_minor` columns make the payment amount ambiguous and the file is rejected.
 - Commas, semicolons, or tabs between the cells. The program finds out itself.
-- Dates like `2026-09-01T10:00:00Z` or `2026-09-01T13:00:00+03:00`. A date without a time zone counts in the zone of the site.
+- Dates like `2026-09-01T10:00:00Z` or `2026-09-01T13:00:00+03:00`. A date without a time zone counts in the zone of the site. The preview flags invalid offsets and local times skipped when clocks move forward. Include the UTC offset to distinguish the two occurrences of a time when clocks move back.
 - Money in the smallest unit of the currency, as a whole number: `149900` is 1,499.00.
 - A key is the ID of the record in the CRM. It must stay the same in every export: that is how the program knows that it has seen the record.
 
@@ -60,6 +60,8 @@ Payments in another currency than that of the site are kept, but reports do not 
 - **A payment** never changes by itself. If the file has another amount for a known payment, the program shows both and asks.
 - **A payment without its deal, or a deal without its lead,** is kept and shown on the screen **Check the numbers**. When the missing record comes, everything falls into place.
 
+If another import changes a payment under review, the program discards the entire pending batch. Choose the files again to review the current amounts. The same applies if you change the site's time zone after previewing dates that have no UTC offset.
+
 ## Example
 
 ```csv
@@ -88,3 +90,5 @@ A lead of last week has had no time to pay, so comparing it with a lead of last 
 ![Two groups of leads, each with 60 days to pay](leads.png)
 
 For that, the program has to know up to which day the payments are complete. Say it after every load, under **Payments are complete up to**.
+
+The register uses the site's local dates. Each day in the payment window lasts 24 hours. When clocks move forward, a late evening lead can therefore need one more calendar date in the register.

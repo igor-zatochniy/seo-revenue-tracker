@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -54,13 +55,32 @@ func (p Place) Net() int64 { return p.Paid + p.Refunded }
 
 var errPreview = errors.New("only a preview")
 
+// ErrPreviewChanged means that saving would differ from the user's preview.
+var ErrPreviewChanged = errors.New("CRM import preview has changed")
+
+// SavePreview applies the decision to the records shown in the preview.
+// Check the result inside the same transaction so a stale decision cannot
+// overwrite a later correction or leave the other files partially saved.
+func (s *Store) SavePreview(ctx context.Context, site Site, files []*crm.File, preview []Imported, overwrite bool) error {
+	if len(preview) != len(files) {
+		return ErrPreviewChanged
+	}
+	_, err := s.importFiles(ctx, site, files, true, overwrite, preview)
+	return err
+}
+
 // Import adds files to the CRM data of a site, all of them or none. Without
 // commit, nothing stays: the answer says what would happen. With overwrite,
 // payments that are known with another amount take the new one.
 func (s *Store) Import(ctx context.Context, site Site, files []*crm.File, commit, overwrite bool) ([]Imported, error) {
+	return s.importFiles(ctx, site, files, commit, overwrite, nil)
+}
+
+func (s *Store) importFiles(ctx context.Context, site Site, files []*crm.File, commit, overwrite bool, preview []Imported) ([]Imported, error) {
 	done := make([]Imported, len(files))
 	err := s.inTx(ctx, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "SELECT 1 FROM sites WHERE id=$1 FOR UPDATE", site.ID); err != nil {
+		var zone string
+		if err := tx.QueryRow(ctx, "SELECT time_zone FROM sites WHERE id=$1 FOR UPDATE", site.ID).Scan(&zone); err != nil {
 			return err
 		}
 		// Payments go last, when their deals and leads are there.
@@ -68,6 +88,9 @@ func (s *Store) Import(ctx context.Context, site Site, files []*crm.File, commit
 			for i, file := range files {
 				if file.Kind != kind {
 					continue
+				}
+				if preview != nil && file.NoZone > 0 && zone != site.TimeZone {
+					return ErrPreviewChanged
 				}
 				var err error
 				switch kind {
@@ -80,6 +103,9 @@ func (s *Store) Import(ctx context.Context, site Site, files []*crm.File, commit
 				}
 				if err != nil {
 					return err
+				}
+				if preview != nil && !done[i].matches(preview[i], overwrite) {
+					return ErrPreviewChanged
 				}
 				if _, err := tx.Exec(ctx, "DROP TABLE draft"); err != nil {
 					return err
@@ -98,6 +124,15 @@ func (s *Store) Import(ctx context.Context, site Site, files []*crm.File, commit
 		err = nil
 	}
 	return done, err
+}
+
+func (d Imported) matches(preview Imported, overwrite bool) bool {
+	changed := preview.Changed
+	if overwrite {
+		changed += len(preview.Conflicts)
+	}
+	return d.New == preview.New && d.Changed == changed && d.Same == preview.Same && d.Older == preview.Older &&
+		slices.Equal(d.Conflicts, preview.Conflicts)
 }
 
 // count reads one row per accepted row of the file: what has happened to it.

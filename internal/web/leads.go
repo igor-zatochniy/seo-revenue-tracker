@@ -33,7 +33,7 @@ func (s *server) leads(w http.ResponseWriter, r *http.Request, v view) error {
 	if err != nil {
 		return err
 	}
-	p := leadsPage{numbers: n, Window: v.Site.WindowDays, Windows: []int{30, 60, 90}, UpTo: s.now().Format(time.DateOnly)}
+	p := leadsPage{numbers: n, Window: v.Site.WindowDays, Windows: []int{30, 60, 90}, UpTo: s.now().In(v.Site.Location()).Format(time.DateOnly)}
 	if window, _ := strconv.Atoi(r.URL.Query().Get("window")); window == 30 || window == 60 || window == 90 {
 		p.Window = window
 	}
@@ -56,10 +56,10 @@ func (s *server) leads(w http.ResponseWriter, r *http.Request, v view) error {
 
 // upload waits between the preview and the decision of the person.
 type upload struct {
-	site  int32
-	files []*crm.File
-	names []string
-	at    time.Time
+	site    store.Site
+	files   []*crm.File
+	preview []store.Imported
+	at      time.Time
 }
 
 type previewFile struct {
@@ -78,10 +78,7 @@ type previewPage struct {
 }
 
 func (s *server) takeFiles(w http.ResponseWriter, r *http.Request, v view) error {
-	zone, err := time.LoadLocation(v.Site.TimeZone)
-	if err != nil {
-		zone = time.UTC
-	}
+	zone := v.Site.Location()
 	if err := r.ParseMultipartForm(8 << 20); err != nil {
 		back(w, r, at(v.Site, "leads"), "failed", "file large")
 		return nil
@@ -92,7 +89,7 @@ func (s *server) takeFiles(w http.ResponseWriter, r *http.Request, v view) error
 		return err
 	}
 	p := previewPage{numbers: n}
-	u := upload{site: v.Site.ID, at: s.now()}
+	u := upload{site: v.Site, at: s.now()}
 	for _, header := range r.MultipartForm.File["files"] {
 		if header.Filename == "" {
 			continue
@@ -116,7 +113,7 @@ func (s *server) takeFiles(w http.ResponseWriter, r *http.Request, v view) error
 		case err != nil:
 			next.Failed = v.T("file broken", err)
 		default:
-			u.files, u.names = append(u.files, next.File), append(u.names, next.Name)
+			u.files = append(u.files, next.File)
 		}
 		p.Files = append(p.Files, next)
 	}
@@ -137,6 +134,7 @@ func (s *server) takeFiles(w http.ResponseWriter, r *http.Request, v view) error
 		}
 	}
 	if p.Good {
+		u.preview = done
 		p.Token = s.keep(u)
 	}
 	s.show(w, r, http.StatusOK, "preview", p)
@@ -162,11 +160,16 @@ func (s *server) saveFiles(w http.ResponseWriter, r *http.Request, v view) error
 	u, there := s.uploads[token]
 	delete(s.uploads, token)
 	s.mu.Unlock()
-	if !there || u.site != v.Site.ID || s.now().Sub(u.at) > uploadLife {
+	if !there || u.site.ID != v.Site.ID || s.now().Sub(u.at) > uploadLife {
 		back(w, r, at(v.Site, "leads"), "failed", "file expired")
 		return nil
 	}
-	if _, err := s.Store.Import(r.Context(), v.Site, u.files, true, r.FormValue("overwrite") != ""); err != nil {
+	err := s.Store.SavePreview(r.Context(), u.site, u.files, u.preview, r.FormValue("overwrite") != "")
+	if errors.Is(err, store.ErrPreviewChanged) {
+		back(w, r, at(v.Site, "leads"), "failed", "file changed")
+		return nil
+	}
+	if err != nil {
 		return err
 	}
 	back(w, r, at(v.Site, "leads"), "done", "file saved")
@@ -179,7 +182,7 @@ func (s *server) saveUntil(w http.ResponseWriter, r *http.Request, v view) error
 		back(w, r, at(v.Site, "leads"), "", "")
 		return nil
 	}
-	if today := store.Day(s.now()); day.After(today) {
+	if today := store.Day(s.now().In(v.Site.Location())); day.After(today) {
 		day = today
 	}
 	if err := s.Store.SetPaymentsUntil(r.Context(), v.Site.ID, day); err != nil {

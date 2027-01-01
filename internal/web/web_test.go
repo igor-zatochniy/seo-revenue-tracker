@@ -381,6 +381,90 @@ func TestShopFigures(t *testing.T) {
 	}
 }
 
+func TestPaymentPreviewAndRegisterKeepCents(t *testing.T) {
+	var preview previewPage
+	var register checkPage
+	for _, tc := range []struct {
+		cents  int64
+		en, uk string
+	}{
+		{120000, "$1,200", "1200" + nbsp + "$"},
+		{120034, "$1,200.34", "1200,34" + nbsp + "$"},
+		{-1, "−$0.01", "−0,01" + nbsp + "$"},
+		{9007199254740993, "$90,071,992,547,409.93", "90" + nbsp + "071" + nbsp + "992" + nbsp + "547" + nbsp + "409,93" + nbsp + "$"},
+	} {
+		for lang, want := range []string{tc.en, tc.uk} {
+			preview.Lang, register.Lang = lang, lang
+			if a, b := preview.In("USD", tc.cents), register.In("USD", tc.cents); a != want || b != want {
+				t.Errorf("%d cents: preview %q, register %q, want %q", tc.cents, a, b, want)
+			}
+		}
+	}
+}
+
+func TestPaymentCutoffUsesSiteDay(t *testing.T) {
+	s := storetest.Open(t)
+	site := store.Site{Name: "shop.example", Origin: "https://shop.example", Currency: "USD", TimeZone: "America/New_York", Money: store.MoneyCRM, WindowDays: 60}
+	id, err := s.AddSite(t.Context(), site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	site.ID = id
+	app := &server{Config: Config{Store: s}, now: func() time.Time {
+		return time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC)
+	}}
+	r := httptest.NewRequest(http.MethodPost, "/sites/1/until?until=2026-12-01", nil)
+	if err := app.saveUntil(httptest.NewRecorder(), r, view{Site: site}); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := s.Site(t.Context(), id)
+	if err != nil || saved.PaymentsUntil == nil || saved.PaymentsUntil.Format(time.DateOnly) != "2026-11-30" {
+		t.Errorf("payments marked complete beyond the site's day: %v, %v", saved.PaymentsUntil, err)
+	}
+}
+
+func TestStalePaymentPreview(t *testing.T) {
+	s := storetest.Open(t)
+	site := store.Site{Name: "shop.example", Origin: "https://shop.example", Currency: "USD", TimeZone: "UTC", Money: store.MoneyCRM, WindowDays: 60}
+	id, err := s.AddSite(t.Context(), site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	site.ID = id
+	p := visit(t, New(Config{Store: s, Demo: true}))
+	preview := func(rows string) string {
+		t.Helper()
+		page := p.upload("/sites/1/files", "files", map[string]string{"payments.csv": "event_key,deal_key,kind,posted_at,amount_minor,currency\n" + rows})
+		token := regexp.MustCompile(`name="token" value="(\w+)"`).FindStringSubmatch(page)
+		if token == nil {
+			t.Fatal("nothing to save")
+		}
+		return token[1]
+	}
+	save := func(token string) string {
+		return p.send("/sites/1/files/save", url.Values{"token": {token}, "overwrite": {"1"}})
+	}
+	p.sees(save(preview("E1,D9,payment,2026-09-12,10000,USD\n")), "The files are saved")
+	stale := preview("E1,D9,payment,2026-09-12,11000,USD\nE2,D9,payment,2026-09-13,500,USD\n")
+	p.sees(save(preview("E1,D9,payment,2026-09-12,12001,USD\n")), "The files are saved")
+	p.sees(save(stale), "Choose the files again")
+	p.sees(p.open("/sites/1/check"), "$120.01")
+	local := preview("E3,D9,payment,2026-10-01T00:30,900,USD\n")
+	site.TimeZone = "Europe/Warsaw"
+	if err := s.SaveSite(t.Context(), site); err != nil {
+		t.Fatal(err)
+	}
+	p.sees(save(local), "Choose the files again")
+	rows, err := s.Register(t.Context(), site)
+	if err != nil || len(rows) != 1 || rows[0].Events != 1 || rows[0].Net() != 12001 {
+		t.Errorf("a stale preview changed the register: %+v, %v", rows, err)
+	}
+	// A new preview can keep the disputed amount and save a separate refund.
+	fresh := preview("E1,D9,payment,2026-09-12T00:00:00Z,11000,USD\nE4,D9,refund,2026-09-13,2,USD\n")
+	p.sees(p.send("/sites/1/files/save", url.Values{"token": {fresh}}), "The files are saved")
+	p.sees(p.open("/sites/1/check"), "$119.99")
+}
+
 func TestCRMFiles(t *testing.T) {
 	s := storetest.Open(t)
 	if _, err := s.AddSite(t.Context(), store.Site{Name: "demo.example", Origin: "https://demo.example", Currency: "USD", TimeZone: "UTC", Money: store.MoneyGA4, WindowDays: 60}); err != nil {

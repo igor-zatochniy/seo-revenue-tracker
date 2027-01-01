@@ -73,7 +73,29 @@ func decimal(lang int, value float64, places int) string {
 var symbols = map[string]string{"USD": "$", "EUR": "€", "GBP": "£", "UAH": "₴", "PLN": "zł", "CZK": "Kč", "SEK": "kr", "NOK": "kr", "DKK": "kr", "HUF": "Ft", "RON": "lei"}
 
 func money(lang int, currency string, cents float64, places int) string {
-	text := decimal(lang, cents/100, places)
+	return withCurrency(lang, currency, decimal(lang, cents/100, places))
+}
+
+// In keeps every cent in the import preview and payment register. Split
+// before taking the absolute value so even the smallest int64 is safe.
+func (v view) In(currency string, cents int64) string {
+	units, part := cents/100, cents%100
+	sign := ""
+	if cents < 0 {
+		sign, units, part = "−", -units, -part
+	}
+	text := sign + number(v.Lang, units)
+	if part != 0 {
+		point := "."
+		if v.Lang == ukrainian {
+			point = ","
+		}
+		text += fmt.Sprintf("%s%02d", point, part)
+	}
+	return withCurrency(v.Lang, currency, text)
+}
+
+func withCurrency(lang int, currency, text string) string {
 	symbol := symbols[currency]
 	if symbol == "" {
 		symbol = currency

@@ -52,6 +52,28 @@ func (s *Store) Span(ctx context.Context, site Site) (Span, error) {
 	return x, err
 }
 
+// Dates in the store are calendar labels at midnight UTC. The register
+// covers the entire last day in the site's time zone.
+func (site Site) nextMidnight(day time.Time) time.Time {
+	return time.Date(day.Year(), day.Month(), day.Day()+1, 0, 0, 0, 0, site.Location())
+}
+
+// LastClosedDay is the last full day of leads whose payment window has
+// elapsed. Match the 24-hour intervals in crmMoney across clock changes.
+func (site Site) LastClosedDay(window int) time.Time {
+	if site.PaymentsUntil == nil {
+		return time.Time{}
+	}
+	end := site.nextMidnight(*site.PaymentsUntil).Add(-time.Duration(window) * 24 * time.Hour)
+	return Day(end).AddDate(0, 0, -1)
+}
+
+// PaymentsNeeded is the last register date needed to close a group of leads.
+func (site Site) PaymentsNeeded(lastLeadDay time.Time, window int) time.Time {
+	end := site.nextMidnight(lastLeadDay).Add(time.Duration(window) * 24 * time.Hour)
+	return Day(end.Add(-time.Nanosecond))
+}
+
 // ValuePeriod is the last year, or less if clicks or money began later. Clicks
 // from before the first purchase would make every page look poorer than it is.
 func (x Span) ValuePeriod(site Site) Period {
@@ -68,7 +90,7 @@ func (x Span) ValuePeriod(site Site) Period {
 	case site.Money == MoneyCRM && x.FirstLead != nil && site.PaymentsUntil != nil:
 		later(x.FirstLead)
 		// Leads of the last days still have time to pay.
-		if closed := site.PaymentsUntil.AddDate(0, 0, -site.WindowDays); closed.Before(to) {
+		if closed := site.LastClosedDay(site.WindowDays); closed.Before(to) {
 			to = closed
 		}
 	case site.Money == MoneyGA4 && x.LastAnalytics != nil:

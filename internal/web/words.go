@@ -310,6 +310,7 @@ var words = map[string][2]string{
 	"file broken":       {"The file cannot be read: %s", "Файл не вдалося прочитати: %s"},
 	"file none":         {"Choose at least one file.", "Виберіть хоча б один файл."},
 	"file expired":      {"The preview is too old. Choose the files again.", "Перегляд застарів. Виберіть файли ще раз."},
+	"file changed":      {"The CRM data or site settings changed after the preview. Nothing was saved. Choose the files again.", "Після перегляду змінилися дані CRM або налаштування сайту. Нічого не збережено. Виберіть файли ще раз."},
 	"file saved":        {"The files are saved.", "Файли збережено."},
 	"row new":           {"New", "Нові"},
 	"row changed":       {"Changed", "Змінені"},

@@ -306,19 +306,35 @@ func (t *table) must(column string) string {
 	return text
 }
 
+var utcOffset = regexp.MustCompile(`^[+-]([01][0-9]|2[0-3]):?[0-5][0-9]$`)
+
 func (t *table) date(column string) time.Time {
 	raw := t.must(column)
 	if raw == "" {
 		return time.Time{}
 	}
 	normal := strings.Replace(raw, " ", "T", 1)
+	// time.Parse accepts offsets like +24:00 and +02:60 and normalizes them.
+	if i := strings.LastIndexAny(normal, "+-"); i > len(time.DateOnly) && !utcOffset.MatchString(normal[i:]) {
+		t.reject(column, ReasonDate)
+		return time.Time{}
+	}
 	for _, layout := range []string{time.RFC3339, "2006-01-02T15:04Z07:00", "2006-01-02T15:04:05Z0700"} {
 		if at, err := time.Parse(layout, normal); err == nil {
 			return at.UTC()
 		}
 	}
 	for _, layout := range []string{"2006-01-02T15:04:05", "2006-01-02T15:04", "2006-01-02"} {
-		if at, err := time.ParseInLocation(layout, normal, t.zone); err == nil {
+		if wall, err := time.Parse(layout, normal); err == nil {
+			// During a clock change Go silently moves a nonexistent local
+			// time into a neighbouring hour. Check it against the input.
+			year, month, day := wall.Date()
+			hour, minute, second := wall.Clock()
+			at := time.Date(year, month, day, hour, minute, second, wall.Nanosecond(), t.zone)
+			_, offset := at.Zone()
+			if !at.Add(time.Duration(offset) * time.Second).Equal(wall) {
+				break
+			}
 			t.file.NoZone++
 			return at.UTC()
 		}
