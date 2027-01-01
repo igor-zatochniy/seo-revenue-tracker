@@ -51,6 +51,10 @@ type Fix struct {
 	WithData int // affected pages that Google sends people to
 }
 
+// aside are the problems that Google does not rank pages by. A place in the
+// order by money would promise something that fixing them cannot give.
+var aside = map[string]bool{"security_headers": true}
+
 // Report is everything that the screens show about a site.
 type Report struct {
 	Site     store.Site
@@ -84,6 +88,7 @@ type Report struct {
 
 	Audit  *store.Audit
 	Fixes  []*Fix // by money
+	Aside  []*Fix // worth fixing, but not for the sake of money
 	Review []*Fix // SEO Auditor asks to check whether it is meant to be so
 }
 
@@ -291,6 +296,19 @@ func (r *Report) audit(ctx context.Context, s *store.Store) error {
 	}
 	value.Rank(ranked, r.Value)
 	slices.SortFunc(r.Fixes, func(a, b *Fix) int { return cmp.Compare(a.PlaceByMoney, b.PlaceByMoney) })
+	// The others close the gap. By the share of pages everything keeps its
+	// place, because that is the order of SEO Auditor itself.
+	byMoney := make([]*Fix, 0, len(r.Fixes))
+	for _, f := range r.Fixes {
+		if aside[f.Kind] {
+			f.PlaceByMoney = 0
+			r.Aside = append(r.Aside, f)
+			continue
+		}
+		byMoney = append(byMoney, f)
+		f.PlaceByMoney = len(byMoney)
+	}
+	r.Fixes = byMoney
 	slices.SortStableFunc(r.Review, func(a, b *Fix) int { return cmp.Compare(b.Month, a.Month) })
 	return nil
 }

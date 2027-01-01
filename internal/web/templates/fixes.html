@@ -3,11 +3,11 @@
 <header class="head">
   <div><h1{{if .Heavy}} class="finding"{{end}}>{{if .Heavy}}<span class="visually-hidden">{{.T "fixes"}}. </span>{{.T "heavy fix"}}{{else}}{{.T "fixes"}}{{end}}</h1>
   {{with .Audit}}<p class="muted">{{if .Score}}{{$.T "audit of" ($.Day .Audited) ($.ScoreText .Score)}}{{else}}{{$.T "audit plain" ($.Day .Audited)}}{{end}}</p>{{end}}</div>
-  {{if not .Demo}}<div class="actions">{{with .Auditor}}<a class="button" href="{{.}}" target="_blank" rel="noopener">{{$.T "open auditor"}}</a>{{end}}<form method="post" action="/sites/{{.Site.ID}}/audit"><button type="submit">{{.T "load audit"}}</button></form></div>{{end}}
+  <div class="actions">{{if .Audit}}<a class="button" href="/sites/{{.Site.ID}}/report">{{.T "paper"}}</a>{{end}}{{if not .Demo}}{{with .Auditor}}<a class="button" href="{{.}}" target="_blank" rel="noopener">{{$.T "open auditor"}}</a>{{end}}<form method="post" action="/sites/{{.Site.ID}}/audit"><button type="submit">{{.T "load audit"}}</button></form>{{end}}</div>
 </header>
 {{if not .Audit}}
 <section class="blank"><h2>{{.T "no audit"}}</h2><p>{{.T "no audit text"}}</p></section>
-{{else if not .List}}
+{{else if not (or .List .Aside)}}
 <section class="blank"><p>{{.T "no fixes"}}</p></section>
 {{else}}
 {{with .Strip}}<div class="bleed tips"><svg class="strip" width="100%" height="190" role="group" aria-label="{{$.T "fixes"}}">{{range $i, $_ := .}}<a href="#{{.Code}}" tabindex="-1" class="piece s{{.Tone}}{{if .Broad}} broad{{else if .Slim}} slim{{end}}" aria-label="{{.Title}}: {{$.T "points" .Points}}" data-name="{{.Title}}" data-text="{{$.T "points" .Points}}" data-lines=""><svg x="{{.X}}" width="{{.Width}}" height="190"><rect class="light" width="100%" height="190"/>{{if .Label}}<g class="words"><text class="worth" x="14" y="16" dy=".9em">{{.Points}}</text>{{if .Broad}}<text class="name" x="14" y="128">{{.Title}}</text>{{end}}</g>{{end}}</svg></a>{{end}}</svg></div>{{end}}
@@ -19,12 +19,12 @@
 <details class="fix{{if .Hot $.ByPages}} hot{{end}}" id="{{.Code}}">
   <summary>
     <span class="place">{{.Place}}</span>
-    <span class="what"><strong>{{$.Kind .Kind .Title}}</strong><small>{{$.T (print "priority " .Priority)}} · {{if $.ByPages}}{{$.T "place money" .Other}}{{else}}{{$.T "place pages" .Other}}{{end}}</small></span>
+    <span class="what"><strong>{{$.Kind .Kind .Title}}</strong><small>{{$.T (print "priority " .Priority)}} · {{if not .Other}}{{$.T "place aside"}}{{else if $.ByPages}}{{$.T "place money" .Other}}{{else}}{{$.T "place pages" .Other}}{{end}}</small></span>
     <span class="worth">{{if .Issue.WholeSite}}<span class="muted">{{$.T "whole site"}}</span>{{else}}<strong>{{$.Worth .Month}}</strong><small>{{$.T "a month on" ($.N .Of "of pages")}}</small>{{end}}</span>
     <span class="points"><strong>{{$.T "points" ($.Dec ($.PointsOf .))}}</strong><small>{{if .Issue.WholeSite}}{{$.T "whole site"}}{{else if $.ByPages}}{{$.T "points how pages" ($.Weight .Fix.Fix.Weight) ($.Pct ($.PageShare .))}}{{else}}{{$.T "points how" ($.Weight .Fix.Fix.Weight) ($.Pct .Fix.Fix.Share)}}{{end}}</small><svg width="100%" height="4" aria-hidden="true"><rect class="track" width="100%" height="4"/><rect class="fill" width="{{$.OfFirst .}}" height="4"/></svg></span>
   </summary>
   <div class="inside">
-    {{if eq $.Lang 1}}{{with .Reason}}<p>{{.}}</p>{{end}}{{with .Issue.Fix}}<p>{{.}}</p>{{end}}{{end}}
+    {{template "advice" ($.How .)}}
     {{if .Issue.WholeSite}}<p class="muted">{{$.T "points site"}}</p>{{end}}
     {{if .Top}}<h3>{{$.T "top affected"}}</h3>
     <table class="affected"><tbody>{{range .Top}}<tr><th scope="row"><a href="/sites/{{$.Site.ID}}/pages/{{.ID}}">{{.Path}}</a></th><td class="num">{{$.Worth .Month}}</td><td class="num muted">{{$.N .PageTotal.Clicks "click"}}</td></tr>{{end}}</tbody></table>
@@ -34,6 +34,14 @@
 </details>
 {{end}}
 </div>
+{{if .Aside}}
+<section>
+  <h2>{{.T "aside"}}</h2><p class="muted">{{.T "aside text"}}</p>
+  <div class="fixes aside">{{range .Aside}}
+    <details class="fix" id="{{.Code}}"><summary><span class="what"><strong>{{$.Kind .Kind .Title}}</strong><small>{{$.T (print "priority " .Priority)}} · {{$.T "place pages" .Other}}</small></span></summary><div class="inside">{{template "advice" ($.How .)}}</div></details>{{end}}
+  </div>
+</section>
+{{end}}
 {{if .Doubts}}
 <section>
   <h2>{{.T "review"}}</h2><p class="muted">{{.T "review text"}}</p>
@@ -42,3 +50,5 @@
 {{end}}
 {{end}}
 {{end}}
+
+{{define "advice"}}{{range .}}{{if .}}<p>{{.}}</p>{{end}}{{end}}{{end}}

@@ -43,9 +43,14 @@ func TestWords(t *testing.T) {
 			t.Errorf("%q lacks a language", key)
 		}
 	}
+	for kind := range kinds {
+		if advice[kind][0] == "" || advice[kind][1] == "" {
+			t.Errorf("no advice about %q", kind)
+		}
+	}
 	used := regexp.MustCompile(`(?:\.T|\.Rich) "([^"]+)"`)
 	var all []byte
-	for _, name := range []string{"layout", "summary", "pages", "page", "fixes", "check", "leads", "preview", "connect", "settings", "message"} {
+	for _, name := range []string{"layout", "summary", "pages", "page", "fixes", "client", "check", "leads", "preview", "connect", "settings", "message"} {
 		raw, err := files.ReadFile("templates/" + name + ".html")
 		if err != nil {
 			t.Fatal(err)
@@ -156,8 +161,8 @@ func TestDemoInBothLanguages(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := visit(t, New(Config{Store: s, Demo: true}))
-	screens := []string{"/", "/sites/1", "/sites/1/pages", "/sites/1/pages?q=boots&sort=brand&in=/shoes/", "/sites/1/pages?from=500", "/sites/1/pages?q=nothing-like-this", "/sites/1/pages/1", "/sites/1/fixes", "/sites/1/fixes?by=pages", "/sites/1/check", "/sites/1/settings",
-		"/sites/2", "/sites/2/pages", "/sites/2/fixes", "/sites/2/leads", "/sites/2/leads?window=30", "/sites/2/leads?window=90", "/sites/2/check", "/sites/2/settings"}
+	screens := []string{"/", "/sites/1", "/sites/1/pages", "/sites/1/pages?q=boots&sort=brand&in=/shoes/", "/sites/1/pages?from=500", "/sites/1/pages?q=nothing-like-this", "/sites/1/pages/1", "/sites/1/fixes", "/sites/1/fixes?by=pages", "/sites/1/report", "/sites/1/check", "/sites/1/settings",
+		"/sites/2", "/sites/2/pages", "/sites/2/fixes", "/sites/2/report", "/sites/2/leads", "/sites/2/leads?window=30", "/sites/2/leads?window=90", "/sites/2/check", "/sites/2/settings"}
 	for _, address := range screens {
 		p.open(address)
 	}

@@ -125,7 +125,7 @@ func Run(ctx context.Context, home *local.Home, isDemo bool, host Host) error {
 	}
 	defer done()
 
-	config := web.Config{Store: s, Demo: isDemo}
+	config := web.Config{Store: s, Settings: home, Demo: isDemo}
 	background := func() {}
 	if isDemo {
 		host.Say(web.StepDemo)
@@ -141,7 +141,7 @@ func Run(ctx context.Context, home *local.Home, isDemo bool, host Host) error {
 			return err
 		}
 		w := newWorker(s, collect.New(s, account), home)
-		config.Google, config.Loader, config.Settings = account, w, home
+		config.Google, config.Loader = account, w
 		working, stop := context.WithCancel(ctx)
 		finished := make(chan struct{})
 		go func() {

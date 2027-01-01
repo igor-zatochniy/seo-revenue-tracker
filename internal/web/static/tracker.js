@@ -192,6 +192,7 @@
         }
       });
     }
+    for (const button of all("[data-print]", root)) button.addEventListener("click", () => print());
     for (const select of all("[data-submit]", root)) select.addEventListener("change", () => select.form.requestSubmit());
 
     // Another order of the same list: every row goes to its new place.

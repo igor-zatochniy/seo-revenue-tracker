@@ -42,8 +42,7 @@ type Settings interface {
 	Change(func(*local.Settings)) error
 }
 
-// Config is what the interface works with. In the demo, Google, Loader, and
-// Settings are nil.
+// Config is what the interface works with. In the demo, Google and Loader are nil.
 type Config struct {
 	Store    *store.Store
 	Google   *google.Account
@@ -74,7 +73,7 @@ type cached struct {
 func New(config Config) http.Handler {
 	s := &server{Config: config, screens: map[string]*template.Template{}, now: time.Now, reports: map[int32]cached{}, uploads: map[string]upload{}}
 	layout := template.Must(template.New("layout.html").ParseFS(files, "templates/layout.html"))
-	for _, name := range []string{"summary", "pages", "page", "fixes", "check", "leads", "preview", "connect", "settings", "message"} {
+	for _, name := range []string{"summary", "pages", "page", "fixes", "check", "client", "leads", "preview", "connect", "settings", "message"} {
 		s.screens[name] = template.Must(template.Must(layout.Clone()).ParseFS(files, "templates/"+name+".html"))
 	}
 	static, err := fs.Sub(files, "static")
@@ -90,6 +89,8 @@ func New(config Config) http.Handler {
 	mux.HandleFunc("GET /sites/{site}/pages", s.site(s.pages))
 	mux.HandleFunc("GET /sites/{site}/pages/{page}", s.site(s.page))
 	mux.HandleFunc("GET /sites/{site}/fixes", s.site(s.fixes))
+	mux.HandleFunc("GET /sites/{site}/report", s.site(s.client))
+	mux.HandleFunc("POST /sites/{site}/report", s.site(s.sign))
 	mux.HandleFunc("GET /sites/{site}/check", s.site(s.check))
 	mux.HandleFunc("POST /sites/{site}/shop", s.site(s.saveShop))
 	mux.HandleFunc("GET /sites/{site}/leads", s.site(s.leads))

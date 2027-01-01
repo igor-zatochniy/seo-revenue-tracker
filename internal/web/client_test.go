@@ -1,0 +1,91 @@
+package web
+
+import (
+	"fmt"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/igor-zatochniy/seo-revenue-tracker/internal/demo"
+	"github.com/igor-zatochniy/seo-revenue-tracker/internal/local"
+	"github.com/igor-zatochniy/seo-revenue-tracker/internal/store"
+	"github.com/igor-zatochniy/seo-revenue-tracker/internal/store/storetest"
+)
+
+type memory struct{ settings local.Settings }
+
+func (m *memory) Settings() local.Settings { return m.settings }
+func (m *memory) Change(change func(*local.Settings)) error {
+	change(&m.settings)
+	return nil
+}
+
+func TestClientReport(t *testing.T) {
+	s := storetest.Open(t)
+	if err := demo.Fill(t.Context(), s, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	settings := &memory{}
+	p := visit(t, New(Config{Store: s, Settings: settings, Demo: true}))
+	p.sees(p.open("/sites/1"), `href="/sites/1/report"`)
+	p.sees(p.open("/sites/1/fixes"), `href="/sites/1/report"`)
+
+	page := p.open("/sites/1/report")
+	p.sees(page, "9 fixes in the order of revenue", "SEO report for demo-shop.example", "The page is closed for Google (noindex)", "Remove noindex from the page.",
+		`href="https://demo-shop.example/shoes/leather-ankle-boots/"`, "Pages that lost visitors", "Not about revenue", "It is not a promise of what a fix adds.", "made up", "data-print")
+	for _, advice := range []string{"look for the reason", "start there", "Prepared by", "Questions about the report"} {
+		if strings.Contains(page, advice) {
+			t.Errorf("a client reads %q", advice)
+		}
+	}
+	// Security headers are not among the fixes that have a place.
+	order, apart, found := strings.Cut(page, "Not about revenue")
+	if !found || strings.Contains(order, "No security headers") || !strings.Contains(apart, "No security headers") {
+		t.Error("security headers stand in the order by money")
+	}
+
+	long := strings.Repeat("я", 500)
+	p.sees(p.send("/sites/1/report", url.Values{"name": {"  Igor\n <b>Z</b> "}, "contact": {long}}), "Prepared by Igor &lt;b&gt;Z&lt;/b&gt;", "Questions about the report: Igor &lt;b&gt;Z&lt;/b&gt;, яя")
+	if got := settings.settings.Author; got.Name != "Igor <b>Z</b>" || len([]rune(got.Contact)) != longestName {
+		t.Errorf("%+v", got)
+	}
+	// The name is the same for all sites and in both languages.
+	p.sees(p.send("/language", url.Values{"here": {"/sites/2/report"}}), "4 правки у порядку доходу", "Автор звіту: Igor", "SEO-звіт для demo-b2b.example", "оплати з CRM")
+	p.sees(p.open("/sites/1/report"), "Відкрити для Google 1 сторінку.", "випадково таке майже не трапляється.")
+	if strings.Contains(p.open("/sites/1/report"), "шукайте причину") {
+		t.Error("a client is asked to look for the reason")
+	}
+	if problems := p.send("/sites/1/report", url.Values{}); strings.Contains(problems, "Автор звіту") {
+		t.Error("the name is not removed")
+	}
+}
+
+func TestReportWithoutData(t *testing.T) {
+	s := storetest.Open(t)
+	id, err := s.AddSite(t.Context(), store.Site{Name: "new.example", Origin: "https://new.example", Currency: "USD", TimeZone: "UTC", Money: store.MoneyGA4, WindowDays: 60})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := visit(t, New(Config{Store: s, Settings: &memory{}, Demo: true}))
+	p.sees(p.open(fmt.Sprintf("/sites/%d/report", id)), "No data yet")
+}
+
+func TestFixesApart(t *testing.T) {
+	s := storetest.Open(t)
+	if err := demo.Fill(t.Context(), s, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	p := visit(t, New(Config{Store: s, Demo: true}))
+	byMoney := p.open("/sites/1/fixes")
+	list, rest, _ := strings.Cut(byMoney, "Not about revenue")
+	if strings.Contains(list, "No security headers") || !strings.Contains(rest, `id="security_headers"`) {
+		t.Error("by money, security headers belong below the list")
+	}
+	p.sees(byMoney, "They do not affect positions directly.")
+	byPages := p.open("/sites/1/fixes?by=pages")
+	p.sees(byPages, `id="security_headers"`, "not in the order by money", "no. 1 by money")
+	if strings.Contains(byPages, "Not about revenue") {
+		t.Error("by pages, everything is in one list")
+	}
+}

@@ -101,6 +101,16 @@ type summaryPage struct {
 	First           []*report.Fix
 	Groups          *report.Groups
 	Later           string
+	// Client leaves out the advice to the person at the program.
+	Client bool
+}
+
+// verdict chooses the words: a client reads only what happened.
+func (p *summaryPage) verdict(key string, args ...any) string {
+	if p.Client {
+		key = "paper " + key
+	}
+	return p.T(key, args...)
 }
 
 func (s *server) summary(w http.ResponseWriter, r *http.Request, v view) error {
@@ -148,7 +158,7 @@ func (s *server) shopSummary(p *summaryPage) {
 		was := p.Money(before.Cents)
 		switch {
 		case p.Fell:
-			p.Verdict = p.T("verdict fell", was, p.Num(before.Orders), p.Num(now.Orders))
+			p.Verdict = p.verdict("verdict fell", was, p.Num(before.Orders), p.Num(now.Orders))
 		case now.Orders < before.Orders && value.NoticeableFrom(before.Orders) < 0:
 			p.Verdict = p.T("verdict few orders", was)
 		case now.Orders < before.Orders:
@@ -167,7 +177,7 @@ func (s *server) shopSummary(p *summaryPage) {
 	for _, section := range p.Sections {
 		if fell := section.OrdersBefore - section.OrdersNow; section.Fell && fell > lost {
 			lost = fell
-			p.Worst = p.T("verdict section", p.SectionName(section.Name), p.Num(section.OrdersBefore), p.Num(section.OrdersNow))
+			p.Worst = p.verdict("verdict section", p.SectionName(section.Name), p.Num(section.OrdersBefore), p.Num(section.OrdersNow))
 		}
 	}
 	clicks := tile{p.T("tile clicks"), p.Num(now.Clicks), earlier(p.Num(before.Clicks))}
@@ -200,6 +210,9 @@ func (s *server) companySummary(r *http.Request, p *summaryPage) error {
 	now, before := groups.Total.Now, groups.Total.Before
 	p.Hero, p.HeroLabel = p.Money(now.Cents), p.T("hero leads", p.Between(groups.Now), p.N(groups.Window, "day"))
 	p.Verdict, p.Alarm = p.dealsVerdict(before.Sales, now.Sales), groups.Fell
+	if groups.Fell {
+		p.Verdict = p.verdict("verdict deals fell", p.Num(before.Sales), p.Num(now.Sales))
+	}
 	p.Gauge = p.gauge(before.Cents, now.Cents, func(n int64) string { return p.Money(n) }, 100, groups.Fell, p.T("gauge group"))
 	earlier := func(text string) string { return p.T("before", text) }
 	p.Tiles = []tile{
@@ -481,6 +494,7 @@ type fixesPage struct {
 	numbers
 	ByPages bool
 	List    []fixLine
+	Aside   []fixLine
 	Doubts  []fixLine
 	Auditor string
 }
@@ -502,20 +516,21 @@ func (s *server) fixes(w http.ResponseWriter, r *http.Request, v view) error {
 	}
 	p := fixesPage{numbers: n, ByPages: r.URL.Query().Get("by") == "pages"}
 	line := func(f *report.Fix) fixLine {
-		l := fixLine{Fix: f, Place: f.PlaceByMoney, Other: f.PlaceByPages}
+		l := n.line(f, topPages)
 		if p.ByPages {
 			l.Place, l.Other = l.Other, l.Place
-		}
-		if !f.Issue.WholeSite {
-			visited := slices.DeleteFunc(n.Affected(f), func(page *report.Page) bool { return page.PageTotal.Clicks == 0 })
-			l.Top = visited[:min(topPages, len(visited))]
-			l.More = len(visited) - len(l.Top)
-			l.Silent = max(0, int(f.Issue.Pages)-len(visited))
 		}
 		return l
 	}
 	for _, fix := range n.Fixes {
 		p.List = append(p.List, line(fix))
+	}
+	for _, fix := range n.Aside {
+		if p.ByPages {
+			p.List = append(p.List, line(fix))
+		} else {
+			p.Aside = append(p.Aside, line(fix))
+		}
 	}
 	if p.ByPages {
 		slices.SortStableFunc(p.List, func(a, b fixLine) int { return cmp.Compare(a.Place, b.Place) })
@@ -532,6 +547,18 @@ func (s *server) fixes(w http.ResponseWriter, r *http.Request, v view) error {
 	}
 	s.show(w, r, http.StatusOK, "fixes", p)
 	return nil
+}
+
+// line finds the most valuable pages of a fix.
+func (n numbers) line(f *report.Fix, pages int) fixLine {
+	l := fixLine{Fix: f, Place: f.PlaceByMoney, Other: f.PlaceByPages}
+	if !f.Issue.WholeSite {
+		visited := slices.DeleteFunc(n.Affected(f), func(page *report.Page) bool { return page.PageTotal.Clicks == 0 })
+		l.Top = visited[:min(pages, len(visited))]
+		l.More = len(visited) - len(l.Top)
+		l.Silent = max(0, int(f.Issue.Pages)-len(visited))
+	}
+	return l
 }
 
 // Of is the number of pages that a fix touches, with the unnamed ones.

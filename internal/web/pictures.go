@@ -316,7 +316,9 @@ func (p fixesPage) Strip() []piece {
 	for i, f := range p.List {
 		width, tone := 100*p.PointsOf(f)/total, i
 		if p.ByPages {
-			tone = f.Other - 1 // a fix keeps its color in both orders
+			if tone = f.Other - 1; tone < 0 { // it has no place by money
+				tone = 7
+			}
 		}
 		pieces = append(pieces, piece{Code: f.Code, Title: p.Kind(f.Kind, f.Title), Points: p.Dec(p.PointsOf(f)), Tone: min(tone, 7), X: share(x), Width: share(width), Label: width >= 5, Broad: width >= 30, Slim: width < 13})
 		x += width

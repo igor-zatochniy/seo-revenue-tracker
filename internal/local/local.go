@@ -37,8 +37,16 @@ type Settings struct {
 	AuditorToken   string `json:"auditor_token,omitempty"`
 	// KeepClicks stops the program from giving clicks and values to SEO Auditor.
 	KeepClicks bool `json:"keep_clicks,omitempty"`
+	// Author signs the reports for clients.
+	Author Author `json:"author,omitzero"`
 	// Window is where the window of the program stood the last time.
 	Window *Placement `json:"window,omitempty"`
+}
+
+// Author is the person whom the client writes to.
+type Author struct {
+	Name    string `json:"name,omitempty"`
+	Contact string `json:"contact,omitempty"`
 }
 
 // Placement is a place on the screen, in pixels.

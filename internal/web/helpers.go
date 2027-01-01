@@ -47,6 +47,14 @@ func (p fixesPage) OfFirst(f fixLine) string {
 	return p.Width(max(0.01, p.PointsOf(f)/first))
 }
 
+// How explains a problem: why it matters and what to do.
+func (v view) How(f fixLine) []string {
+	if v.Lang == ukrainian {
+		return []string{f.Reason, f.Issue.Fix}
+	}
+	return []string{advice[f.Kind][1], advice[f.Kind][0]}
+}
+
 // Hot marks the fix that is the first by money, in either order.
 func (f fixLine) Hot(byPages bool) bool {
 	if byPages {

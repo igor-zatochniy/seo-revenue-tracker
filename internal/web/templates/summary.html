@@ -6,7 +6,7 @@
 <section class="blank"><h2>{{.T "no data"}}</h2><p>{{if .Busy}}{{.T "no data text"}}{{else}}{{.T "no data search"}}{{end}}</p></section>
 {{else}}
 <section class="hero" data-intro="{{.Site.ID}}">
-  <div class="hero-top"><h1><span class="visually-hidden">{{.Site.Name}}. </span>{{if .Hero}}{{.HeroLabel}}{{else}}{{.Site.Name}}{{end}}</h1><span class="muted">{{.Fresh}}</span>{{template "load" .}}</div>
+  <div class="hero-top"><h1><span class="visually-hidden">{{.Site.Name}}. </span>{{if .Hero}}{{.HeroLabel}}{{else}}{{.Site.Name}}{{end}}</h1><span class="muted">{{.Fresh}}</span>{{template "load" .}}<a class="button" href="/sites/{{.Site.ID}}/report">{{.T "paper"}}</a></div>
   {{if .Hero}}
   <div class="hero-main">
     <p class="hero-value {{.Size .Hero}}"{{with .Gauge}} data-from="{{.From}}" data-to="{{.To}}"{{end}}>{{template "sum" (.Split .Hero)}}</p>

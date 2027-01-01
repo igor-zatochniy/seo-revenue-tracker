@@ -282,7 +282,8 @@ func audit(host string, today time.Time, base int, findings []finding) (store.Au
 		if share == 0 {
 			share = float64(len(f.paths)) / float64(base)
 		}
-		issue := store.Issue{Code: f.kind, Kind: f.kind, Priority: f.priority, Title: f.title, Weight: float32(f.weight), Points: float32(f.weight * share), Pages: int32(len(f.paths)), WholeSite: f.wholeSite, Review: f.review}
+		words := advice[f.kind]
+		issue := store.Issue{Code: f.kind, Kind: f.kind, Priority: f.priority, Title: f.title, Action: words[0], Reason: words[1], Fix: words[2], Weight: float32(f.weight), Points: float32(f.weight * share), Pages: int32(len(f.paths)), WholeSite: f.wholeSite, Review: f.review}
 		if f.code != "" {
 			issue.Code = f.code
 		}

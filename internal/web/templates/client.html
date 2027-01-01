@@ -1,0 +1,57 @@
+{{define "title"}}{{.T "paper file" .Site.Name}}, {{.Date}}{{end}}
+{{define "content"}}
+{{$empty := and .Period.Empty (not .CRM)}}
+<header class="head report-head">
+  <div><h1>{{.T "paper"}}</h1><p class="muted">{{.Site.Name}}</p></div>
+  {{if not $empty}}<div class="report-save"><button type="button" class="primary" data-print>{{.T "paper save"}}</button><p class="muted">{{.T "paper save text"}}</p></div>{{end}}
+</header>
+{{if $empty}}<section class="blank"><h2>{{.T "no data"}}</h2><p>{{.T "no data search"}}</p></section>{{else}}
+{{if not .Audit}}<p class="muted">{{.T "paper no audit"}} <a href="/sites/{{.Site.ID}}/fixes">{{.T "fixes"}}</a></p>{{end}}
+{{if .CanSign}}<details class="more signature"{{if not .Signed}} open{{end}}><summary>{{.T "paper author"}}</summary>
+  <form method="post" action="/sites/{{.Site.ID}}/report"><label>{{.T "paper name"}}<input name="name" value="{{.Author.Name}}" maxlength="120" autocomplete="name"></label><label>{{.T "paper contact"}}<input name="contact" value="{{.Author.Contact}}" maxlength="120"></label><button type="submit">{{.T "save"}}</button><p class="muted">{{.T "paper author text"}}</p></form>
+</details>{{end}}
+<article class="paper">
+  <header>
+    <p class="paper-site">{{.Site.Name}}</p>
+    <h2 class="paper-title">{{.Title}}</h2>
+    <p>{{.Date}}{{if .Author.Name}}<br>{{.T "paper by" .Author.Name}}{{end}}{{with .Author.Contact}}<br>{{.}}{{end}}</p>
+  </header>
+  <section class="paper-money">
+    {{if .Hero}}<h3>{{.HeroLabel}}</h3>
+    <p class="paper-sum">{{template "sum" (.Split .Hero)}}</p>
+    {{with .Gauge}}{{template "gauge" .}}{{end}}
+    <p>{{.Verdict}}{{with .Worst}} {{.}}{{end}}</p>
+    {{with .SiteDrop}}<p>{{$.T "paper site dropped" ($.N .Now "click") ($.Num .Expected)}}</p>{{end}}
+    {{else}}<p>{{.Later}}</p>{{end}}
+    {{if .Tiles}}<dl class="tiles">{{range .Tiles}}<div><dt>{{.Label}}</dt><dd><strong>{{.Value}}</strong>{{with .Note}}<span>{{.}}</span>{{end}}</dd></div>{{end}}</dl>{{end}}
+  </section>
+  {{if .Lines}}<section>
+    <h3>{{.T "paper fixes"}}</h3>
+    <p class="muted">{{if .Value.ByMoney}}{{.T "paper order"}}{{else}}{{.T "paper order clicks"}}{{end}}</p>
+    <ol class="paper-fixes">{{range .Lines}}
+      <li><span class="place">{{.Place}}</span>
+        <div class="what"><h4>{{$.Kind .Kind .Title}}</h4>
+          {{with $.Advice .Fix}}{{if index . 0}}<p><strong>{{$.Sentence (index . 0)}}</strong> {{index . 1}}</p>{{end}}{{end}}
+          {{if .Top}}<p class="paper-pages">{{range $i, $page := .Top}}{{if $i}}, {{end}}<a href="{{.URL}}">{{.Path}}</a>{{end}}{{if .More}} {{$.T "paper more" ($.N .More "page")}}{{end}}</p>{{end}}</div>
+        <div class="worth">{{if .Issue.WholeSite}}<small>{{$.T "whole site"}}</small>{{else}}<strong>{{$.Worth .Month}}</strong><small>{{$.T "a month on" ($.N .Of "of pages")}}</small>{{end}}</div></li>{{end}}
+    </ol>
+    {{if .Rest}}<p>{{.T "paper rest" (.N .Rest "fix")}}</p>{{end}}
+  </section>{{end}}
+  {{with .DropRows false}}{{if .Rows}}<section>
+    <h3>{{$.T "paper drops"}}</h3>
+    <table><thead><tr><th scope="col">{{$.T "page"}}</th><th scope="col" class="num">{{$.T "clicks"}}</th>{{if $.Value.ByMoney}}<th scope="col" class="num">{{$.T "paper lost"}}</th>{{end}}</tr></thead>
+    <tbody>{{range .Rows}}<tr><th scope="row"><a href="{{.URL}}">{{.Path}}</a><small>{{$.Happened .}}</small></th><td class="num">{{$.T "instead" ($.Num .Now.Clicks) ($.Num .Expected)}}<small class="bad">{{$.Change .}}</small></td>{{if $.Value.ByMoney}}<td class="num">{{$.Money .Lost}}</td>{{end}}</tr>{{end}}</tbody></table>
+  </section>{{end}}{{end}}
+  {{if .Aside}}<section>
+    <h3>{{.T "aside"}}</h3>
+    {{range .Aside}}<p><strong>{{$.Kind .Kind .Title}}.</strong> {{index ($.Advice .) 1}}</p>{{end}}
+  </section>{{end}}
+  <section class="paper-how">
+    <h3>{{.T "paper how"}}</h3>
+    <p>{{if .Value.ByMoney}}{{.T "paper how text"}}{{else}}{{.T "paper how clicks"}}{{end}}</p>
+    <p>{{.Sentence (.T "paper period" .Dates)}} {{.T "paper sources" .Sources}}{{if .Demo}} {{.T "demo"}}{{end}}</p>
+  </section>
+  {{if .Signed}}<footer class="paper-contact">{{.T "paper questions" .Contacts}}</footer>{{end}}
+</article>
+{{end}}
+{{end}}

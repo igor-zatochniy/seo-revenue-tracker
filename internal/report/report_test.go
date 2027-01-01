@@ -40,8 +40,13 @@ func TestShop(t *testing.T) {
 	}
 	// Every fix can be checked by hand: its money is the sum over its pages, and
 	// its points are the weight times the share.
-	if len(r.Fixes) != 10 || len(r.Review) != 1 || r.Fixes[0].Code != "noindex" {
+	if len(r.Fixes) != 9 || len(r.Review) != 1 || r.Fixes[0].Code != "noindex" {
 		t.Fatalf("%d fixes, %d to review, first %s", len(r.Fixes), len(r.Review), r.Fixes[0].Code)
+	}
+	// Security headers bring no money, so they stand apart. By the share of pages
+	// they keep the place that SEO Auditor gives them.
+	if len(r.Aside) != 1 || r.Aside[0].Kind != "security_headers" || r.Aside[0].PlaceByMoney != 0 || r.Aside[0].PlaceByPages == 0 {
+		t.Errorf("apart from the order by money: %+v", r.Aside)
 	}
 	for i, f := range r.Fixes {
 		if f.PlaceByMoney != i+1 {
