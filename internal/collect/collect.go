@@ -124,6 +124,9 @@ func (c *Collector) run(ctx context.Context, site *store.Site, source string, lo
 	started := c.now()
 	if err = load(ctx, site, &run); err != nil {
 		run.Problem, run.Details = google.KindOf(err), err.Error()
+		if errors.Is(err, store.ErrAnalyticsChanged) {
+			run.Problem = "ga4_changed"
+		}
 		var wrong *wrongHost
 		if errors.As(err, &wrong) {
 			run.Problem, run.Details = WrongHost, strings.Join(wrong.hosts, ", ")
@@ -174,16 +177,19 @@ func (c *Collector) search(ctx context.Context, site *store.Site, run *store.Run
 			return err
 		}
 	}
-	fresh := split && !site.BrandSplit // the earlier days have no brand clicks yet
-	if split != site.BrandSplit {
-		site.BrandSplit = split
-		if err := c.store.SaveSite(ctx, *site); err != nil {
+	// Mark a backfill complete only after every old day has been replaced.
+	// A first load can resume from loaded days. Losing the split must be
+	// recorded before writing any days without brand data.
+	backfill := split && !site.BrandSplit && len(loaded) > 0
+	if split != site.BrandSplit && !backfill {
+		if err := c.store.SetBrandSplit(ctx, site.ID, split); err != nil {
 			return err
 		}
 	}
+	site.BrandSplit = split
 	var missing []time.Time // the newest first: they are needed most
 	for day := last; !day.Before(first); day = day.AddDate(0, 0, -1) {
-		if !loaded[day] || last.Sub(day) < againDays*24*time.Hour || fresh && !day.Before(google.BrandSince) {
+		if !loaded[day] || last.Sub(day) < againDays*24*time.Hour || backfill && !day.Before(google.BrandSince) {
 			missing = append(missing, day)
 		}
 	}
@@ -243,6 +249,11 @@ func (c *Collector) search(ctx context.Context, site *store.Site, run *store.Run
 	workers.Wait()
 	if err := context.Cause(ctx); err != nil {
 		return err
+	}
+	if backfill {
+		if err := c.store.SetBrandSplit(ctx, site.ID, true); err != nil {
+			return err
+		}
 	}
 	run.First, run.Last = &first, &last
 	return nil
@@ -311,7 +322,7 @@ func (c *Collector) findOrigin(ctx context.Context, site *store.Site, day time.T
 	}
 	clicks := map[string]int64{}
 	for _, row := range rows {
-		if u, err := url.Parse(row.Keys[0]); err == nil && u.Host != "" {
+		if u, err := url.Parse(row.Keys[0]); err == nil && u.Hostname() != "" && (u.Scheme == "http" || u.Scheme == "https") {
 			clicks[u.Scheme+"://"+u.Host] += int64(row.Clicks)*1000 + int64(row.Impressions)
 		}
 	}
@@ -325,7 +336,7 @@ func (c *Collector) findOrigin(ctx context.Context, site *store.Site, day time.T
 		return nil
 	}
 	site.Origin = best
-	return c.store.SaveSite(ctx, *site)
+	return c.store.SetOrigin(ctx, site.ID, best)
 }
 
 type wrongHost struct{ hosts []string }
@@ -388,7 +399,7 @@ func (c *Collector) analytics(ctx context.Context, site *store.Site, run *store.
 		if err != nil {
 			return err
 		}
-		if err := c.store.SaveLandingDays(ctx, site.ID, span.From, span.To, totals(fromGoogle, all), rows); err != nil {
+		if err := c.store.SaveLandingDays(ctx, *site, span.From, span.To, totals(fromGoogle, all), rows); err != nil {
 			return err
 		}
 		run.Rows += int32(len(rows))
@@ -437,7 +448,7 @@ func (c *Collector) lookAround(ctx context.Context, site *store.Site, last time.
 	if *site == before {
 		return nil
 	}
-	return c.store.SaveSite(ctx, *site)
+	return c.store.SetAnalyticsFilters(ctx, before, site.AnalyticsHost, site.QueryPages)
 }
 
 // place finds the page for every landing path of GA4.

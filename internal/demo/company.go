@@ -135,7 +135,7 @@ func companyTraffic(ctx context.Context, s *store.Store, site store.Site, list [
 			}
 		}
 		if len(totals) > 0 {
-			if err := s.SaveLandingDays(ctx, site.ID, totals[0].Day, totals[len(totals)-1].Day, totals, landings); err != nil {
+			if err := s.SaveLandingDays(ctx, site, totals[0].Day, totals[len(totals)-1].Day, totals, landings); err != nil {
 				return err
 			}
 		}

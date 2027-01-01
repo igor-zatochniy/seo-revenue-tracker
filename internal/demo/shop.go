@@ -219,7 +219,7 @@ func fillShop(ctx context.Context, s *store.Store, today time.Time) error {
 		months[month].Cents += total.AllCents + int64(more)*7800
 	}
 	first, last := today.AddDate(0, 0, -history), today.AddDate(0, 0, -1)
-	if err := s.SaveLandingDays(ctx, id, first, last, totals, landings); err != nil {
+	if err := s.SaveLandingDays(ctx, site, first, last, totals, landings); err != nil {
 		return err
 	}
 	var complete []store.ShopMonth

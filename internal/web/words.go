@@ -73,6 +73,7 @@ var words = map[string][2]string{
 	"problem quota":         {"Google asks to slow down. The load will go on from the same place later.", "Google просить зменшити темп. Завантаження продовжиться пізніше з того самого місця."},
 	"problem network":       {"Google does not answer. Check the internet connection.", "Google не відповідає. Перевірте інтернет."},
 	"problem answer":        {"Google gave an answer that the program does not understand.", "Google дав відповідь, якої програма не розуміє."},
+	"problem ga4_changed":   {"GA4 settings changed during the load. The incoming report was discarded.", "Під час завантаження змінилися налаштування GA4. Отриманий звіт відхилено."},
 	"problem host":          {"This GA4 property measures another site: %s. Choose the right one in the site settings.", "Цей ресурс GA4 вимірює інший сайт: %s. Виберіть потрібний у налаштуваннях сайту."},
 	"source search_console": {"Search Console", "Search Console"},
 	"source analytics":      {"GA4", "GA4"},

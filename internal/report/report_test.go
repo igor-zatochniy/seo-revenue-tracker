@@ -108,7 +108,7 @@ func TestSessionsWithoutClicksOrOrders(t *testing.T) {
 	if err := s.SaveSearchDay(ctx, site.ID, day, store.SearchTotal{Impressions: 1}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SaveLandingDays(ctx, site.ID, day, day, []store.LandingTotal{{Day: day, Sessions: 4, AllSessions: 4}},
+	if err := s.SaveLandingDays(ctx, site, day, day, []store.LandingTotal{{Day: day, Sessions: 4, AllSessions: 4}},
 		[]store.LandingRow{{Day: day, Page: index.ID(a.Key), Sessions: 4}}); err != nil {
 		t.Fatal(err)
 	}

@@ -65,26 +65,68 @@ func (s *Store) AddSite(ctx context.Context, site Site) (int32, error) {
 	return id, err
 }
 
-// SaveSite changes the settings of a site. With another GA4 property, the days
-// from the old one would be wrong, so they go away and load again.
+// SaveSite updates the user settings. The collector and CRM import may have
+// changed the origin, filters, brand coverage or payment date in the meantime.
 func (s *Store) SaveSite(ctx context.Context, site Site) error {
 	return s.inTx(ctx, func(tx pgx.Tx) error {
-		var changed bool
-		err := tx.QueryRow(ctx, `SELECT coalesce(analytics,'')<>$2 OR coalesce(analytics_host,'')<>$3 OR query_pages<>$4 OR currency<>$5 AND $2<>''
-			FROM sites WHERE id=$1 FOR UPDATE`, site.ID, site.Analytics, site.AnalyticsHost, site.QueryPages, site.Currency).Scan(&changed)
+		var property, currency string
+		err := tx.QueryRow(ctx, `SELECT coalesce(analytics,''), currency FROM sites WHERE id=$1 FOR UPDATE`, site.ID).Scan(&property, &currency)
 		if err != nil {
 			_, err = one(0, err)
 			return err
 		}
-		if changed {
+		if property != site.Analytics || site.Analytics != "" && currency != site.Currency {
 			if err := forgetAnalytics(ctx, tx, site.ID); err != nil {
 				return err
 			}
 		}
-		_, err = tx.Exec(ctx, `UPDATE sites SET name=$2, origin=$3, search_console=nullif($4,''), analytics=nullif($5,''), analytics_name=nullif($6,''), analytics_host=nullif($7,''),
-			query_pages=$8, brand_split=$9, currency=$10, time_zone=$11, money=$12, window_days=$13, payments_until=$14 WHERE id=$1`,
-			site.ID, site.Name, site.Origin, site.SearchConsole, site.Analytics, site.AnalyticsName, site.AnalyticsHost, site.QueryPages, site.BrandSplit,
-			site.Currency, site.TimeZone, site.Money, site.WindowDays, site.PaymentsUntil)
+		_, err = tx.Exec(ctx, `UPDATE sites SET name=$2, analytics=nullif($3,''), analytics_name=nullif($4,''),
+			currency=$5, time_zone=$6, money=$7, window_days=$8,
+			analytics_host=CASE WHEN $9 THEN NULL ELSE analytics_host END,
+			query_pages=CASE WHEN $9 THEN false ELSE query_pages END WHERE id=$1`,
+			site.ID, site.Name, site.Analytics, site.AnalyticsName, site.Currency, site.TimeZone, site.Money, site.WindowDays, property != site.Analytics)
+		return err
+	})
+}
+
+// SetOrigin records the web address discovered in Search Console.
+func (s *Store) SetOrigin(ctx context.Context, id int32, origin string) error {
+	_, err := s.pool.Exec(ctx, "UPDATE sites SET origin=$2 WHERE id=$1", id, origin)
+	return err
+}
+
+// SetBrandSplit records whether the loaded history includes brand clicks.
+func (s *Store) SetBrandSplit(ctx context.Context, id int32, split bool) error {
+	_, err := s.pool.Exec(ctx, "UPDATE sites SET brand_split=$2 WHERE id=$1", id, split)
+	return err
+}
+
+// ErrAnalyticsChanged means a report arrived after the settings had changed.
+var ErrAnalyticsChanged = errors.New("GA4 settings changed during the load")
+
+// Lock the site only while saving. SaveSite must either clear this report
+// afterwards or finish first, in which case we discard the stale response.
+func lockAnalytics(ctx context.Context, tx pgx.Tx, site Site) error {
+	var same bool
+	err := tx.QueryRow(ctx, `SELECT coalesce(analytics,'')=$2 AND currency=$3 AND coalesce(analytics_host,'')=$4 AND query_pages=$5
+		FROM sites WHERE id=$1 FOR UPDATE`, site.ID, site.Analytics, site.Currency, site.AnalyticsHost, site.QueryPages).Scan(&same)
+	if err != nil {
+		_, err = one(0, err)
+		return err
+	}
+	if !same {
+		return ErrAnalyticsChanged
+	}
+	return nil
+}
+
+// SetAnalyticsFilters saves the filters discovered before the first report.
+func (s *Store) SetAnalyticsFilters(ctx context.Context, before Site, host string, query bool) error {
+	return s.inTx(ctx, func(tx pgx.Tx) error {
+		if err := lockAnalytics(ctx, tx, before); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE sites SET analytics_host=nullif($2,''), query_pages=$3 WHERE id=$1`, before.ID, host, query)
 		return err
 	})
 }

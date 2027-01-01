@@ -320,7 +320,8 @@ func TestUnavailablePropertyKeepsSavedDays(t *testing.T) {
 		t.Fatal(err)
 	}
 	day := time.Date(2026, 10, 15, 0, 0, 0, 0, time.UTC)
-	if err := s.SaveLandingDays(ctx, id, day, day, []store.LandingTotal{{Day: day, Orders: 1, Cents: 1234}}, nil); err != nil {
+	site.ID = id
+	if err := s.SaveLandingDays(ctx, site, day, day, []store.LandingTotal{{Day: day, Orders: 1, Cents: 1234}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	account, err := google.Open(filepath.Join(t.TempDir(), "google.json"), fake.Start(t.Cleanup).Endpoints())

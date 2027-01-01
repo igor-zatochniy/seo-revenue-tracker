@@ -1,6 +1,7 @@
 package collect
 
 import (
+	"errors"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -232,6 +233,78 @@ func TestBrandClicks(t *testing.T) {
 	}
 }
 
+func TestInterruptedBrandBackfill(t *testing.T) {
+	b := set(t, func(g *fake.Google, s *store.Site) {
+		s.Analytics = ""
+		g.Search = []fake.Search{
+			{Day: "2026-12-04", URL: "https://demo.example/", Clicks: 8, Impressions: 10, Position: 1, Brand: 5},
+			{Day: "2026-12-25", URL: "https://demo.example/", Clicks: 2, Impressions: 10, Position: 1, Brand: 1},
+		}
+	})
+	b.check(b.load())
+	b.server.BrandSplit = true
+	b.server.Refuse = func(_ *http.Request, body string) (int, string) {
+		if strings.Contains(body, "2026-12-04") && strings.Contains(body, "brandedClassification") {
+			return http.StatusForbidden, `{"error":{"code":403,"errors":[{"reason":"forbidden"}]}}`
+		}
+		return 0, ""
+	}
+	if err := b.load(); google.KindOf(err) != google.Access {
+		t.Fatalf("expected interruption, got %v", err)
+	}
+	b.server.Refuse = nil
+	b.check(b.load())
+	site, err := b.store.Site(t.Context(), b.site)
+	b.check(err)
+	totals, err := b.store.PageTotals(t.Context(), site, span("2026-12-04", "2026-12-04"))
+	b.check(err)
+	if !site.BrandSplit || len(totals) != 1 || totals[0].Brand == nil || *totals[0].Brand != 5 {
+		t.Errorf("missing brand clicks after retry: %+v", totals)
+	}
+}
+
+func TestSettingsChangedDuringAnalyticsLoad(t *testing.T) {
+	for _, dimension := range []string{"hostName", "landingPage"} {
+		t.Run(dimension, func(t *testing.T) {
+			b := set(t, func(g *fake.Google, s *store.Site) {
+				s.SearchConsole = ""
+				g.Visits = []fake.Visit{
+					{Day: "2026-12-25", Host: "demo.example", Landing: "/", Channel: "google / organic", Sessions: 2, Orders: 1, Revenue: 10},
+					{Day: "2026-12-25", Host: "other.example", Landing: "/", Channel: "google / organic", Sessions: 2},
+				}
+			})
+			next, err := b.store.Site(t.Context(), b.site)
+			b.check(err)
+			if dimension == "hostName" {
+				next.Analytics = "properties/2"
+			} else {
+				next.Currency = "EUR"
+			}
+			b.server.Refuse = func(_ *http.Request, body string) (int, string) {
+				if strings.Contains(body, dimension) {
+					if err := b.store.SaveSite(t.Context(), next); err != nil {
+						t.Error(err)
+					}
+				}
+				return 0, ""
+			}
+			if err := b.load(); !errors.Is(err, store.ErrAnalyticsChanged) {
+				t.Errorf("expected an outdated report error, got %v", err)
+			}
+			site, err := b.store.Site(t.Context(), b.site)
+			b.check(err)
+			if site.Analytics != next.Analytics || site.Currency != next.Currency {
+				t.Errorf("settings overwritten: %+v", site)
+			}
+			days, err := b.store.LoadedDays(t.Context(), b.site, store.Analytics)
+			b.check(err)
+			if len(days) != 0 {
+				t.Errorf("saved %d days from the previous configuration", len(days))
+			}
+		})
+	}
+}
+
 func TestOtherSitesInTheSameProperty(t *testing.T) {
 	visit := func(host string, cents float64) fake.Visit {
 		return fake.Visit{Day: "2026-12-20", Host: host, Landing: "/", Channel: "google / organic", Sessions: 50, Orders: 1, Revenue: cents}
@@ -283,11 +356,16 @@ func TestBlogOnASubdomain(t *testing.T) {
 		g.Search = []fake.Search{
 			{Day: "2026-12-20", URL: "https://demo.example/", Clicks: 90, Impressions: 100},
 			{Day: "2026-12-20", URL: "https://blog.demo.example/how-to-choose/", Clicks: 9, Impressions: 10},
-			{Day: "2026-12-20", URL: "android-app://com.demo/x", Clicks: 9, Impressions: 10},
+			{Day: "2026-12-20", URL: "android-app://com.demo/x", Clicks: 120, Impressions: 130},
 		}
 		g.Visits = []fake.Visit{{Day: "2026-12-20", Host: "blog.demo.example", Landing: "/how-to-choose/", Channel: "google / organic", Sessions: 5, Orders: 1, Revenue: 7}}
 	})
 	b.check(b.load())
+	site, err := b.store.Site(t.Context(), b.site)
+	b.check(err)
+	if site.Origin != "https://demo.example" {
+		t.Errorf("unexpected site origin: %s", site.Origin)
+	}
 	if got := b.pages("2026-12-20", "2026-12-20"); got["/how-to-choose/"] != [2]int64{9, 700} || len(got) != 2 {
 		t.Errorf("%v", got)
 	}

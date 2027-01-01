@@ -158,8 +158,9 @@ func importLeads(ctx context.Context, tx pgx.Tx, site Site, leads []crm.Lead) (I
 				landing_url=excluded.landing_url, page_id=excluded.page_id, form_path=excluded.form_path, qualified_at=excluded.qualified_at, updated_at=excluded.updated_at
 			WHERE excluded.updated_at > leads.updated_at RETURNING lead_key)
 		SELECT CASE WHEN o.lead_key IS NULL THEN 'new'
+			WHEN s.lead_key IS NOT NULL THEN 'changed'
 			WHEN (n.created_at, n.source, n.medium, n.landing_url, n.form_path, n.qualified_at) IS NOT DISTINCT FROM (o.created_at, o.source, o.medium, o.landing_url, o.form_path, o.qualified_at) THEN 'same'
-			WHEN s.lead_key IS NOT NULL THEN 'changed' ELSE 'older' END
+			ELSE 'older' END
 		FROM draft n LEFT JOIN old o USING (lead_key) LEFT JOIN saved s USING (lead_key)`, site.ID)
 }
 
@@ -178,8 +179,9 @@ func importDeals(ctx context.Context, tx pgx.Tx, site Site, deals []crm.Deal) (I
 				cents=excluded.cents, currency=excluded.currency, updated_at=excluded.updated_at
 			WHERE excluded.updated_at > deals.updated_at RETURNING deal_key)
 		SELECT CASE WHEN o.deal_key IS NULL THEN 'new'
+			WHEN s.deal_key IS NOT NULL THEN 'changed'
 			WHEN (n.lead_key, n.status, n.won_at, n.cents, n.currency) IS NOT DISTINCT FROM (o.lead_key, o.status, o.won_at, o.cents, o.currency) THEN 'same'
-			WHEN s.deal_key IS NOT NULL THEN 'changed' ELSE 'older' END
+			ELSE 'older' END
 		FROM draft n LEFT JOIN old o USING (deal_key) LEFT JOIN saved s USING (deal_key)`, site.ID)
 }
 

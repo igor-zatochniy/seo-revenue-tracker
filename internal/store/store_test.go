@@ -84,7 +84,7 @@ func TestLoadingAgainDoesNotChangeTheSums(t *testing.T) {
 	for range 3 {
 		check(t, s.SaveSearchDay(ctx, site.ID, first, store.SearchTotal{Clicks: 16, Impressions: 200}, []store.SearchRow{{Page: ids[0], Clicks: 10, Impressions: 100, Position: 3, Brand: &brand}, {Page: ids[1], Clicks: 5, Impressions: 90, Position: 9}}))
 		check(t, s.SaveSearchDay(ctx, site.ID, second, store.SearchTotal{Clicks: 7, Impressions: 70}, []store.SearchRow{{Page: ids[0], Clicks: 7, Impressions: 70, Position: 4}}))
-		check(t, s.SaveLandingDays(ctx, site.ID, first, second, []store.LandingTotal{{Day: first, Sessions: 14, Orders: 3, Cents: 9000, AllSessions: 40, AllOrders: 8, AllCents: 20000}},
+		check(t, s.SaveLandingDays(ctx, site, first, second, []store.LandingTotal{{Day: first, Sessions: 14, Orders: 3, Cents: 9000, AllSessions: 40, AllOrders: 8, AllCents: 20000}},
 			[]store.LandingRow{{Day: first, Page: ids[0], Sessions: 9, Orders: 1, Cents: 5000}, {Day: first, Page: ids[2], Sessions: 1, Orders: 1, Cents: 3000}, {Day: first, Sessions: 4, Orders: 1, Cents: 1000}}))
 	}
 	p := store.Period{From: first, To: second}
@@ -146,7 +146,7 @@ func TestMonthWithGapsInGA4(t *testing.T) {
 	s, ctx := storetest.Open(t), t.Context()
 	site := addSite(t, s, nil)
 	first, last := date("2026-11-01"), date("2026-11-30")
-	check(t, s.SaveLandingDays(ctx, site.ID, first, last.AddDate(0, 0, -1), nil, nil))
+	check(t, s.SaveLandingDays(ctx, site, first, last.AddDate(0, 0, -1), nil, nil))
 	check(t, s.SaveSearchDay(ctx, site.ID, last, store.SearchTotal{Clicks: 1}, nil))
 	months, err := s.Months(ctx, site.ID, first, last)
 	check(t, err)
@@ -317,6 +317,31 @@ func TestPaymentWithAnotherAmountNeedsADecision(t *testing.T) {
 	}
 }
 
+func TestNewerCRMVersionWithSameValues(t *testing.T) {
+	s := storetest.Open(t)
+	site := addSite(t, s, crmSite)
+	for _, original := range []string{controlLead, controlDeal} {
+		load(t, s, site, original, true, false)
+		version := func(day string) string {
+			return original[:strings.LastIndex(original, ",")+1] + day + "T12:00:00Z\n"
+		}
+		latest := version("2026-09-15")
+		if done := load(t, s, site, latest, false, false); done.Changed != 1 {
+			t.Errorf("preview hides the newer version: %+v", done)
+		}
+		if done := load(t, s, site, latest, true, false); done.Changed != 1 {
+			t.Errorf("new timestamp not counted: %+v", done)
+		}
+		if done := load(t, s, site, latest, true, false); done.Same != 1 {
+			t.Errorf("repeated import: %+v", done)
+		}
+		late := strings.NewReplacer("google", "bing", "150000", "90000").Replace(version("2026-09-12"))
+		if done := load(t, s, site, late, true, false); done.Older != 1 {
+			t.Errorf("accepted outdated values: %+v", done)
+		}
+	}
+}
+
 func TestOnlyANewerVersionChangesALead(t *testing.T) {
 	s, ctx := storetest.Open(t), t.Context()
 	site := addSite(t, s, crmSite)
@@ -418,6 +443,31 @@ func TestAuditTakesThePlaceOfThePreviousOne(t *testing.T) {
 	}
 }
 
+func TestSettingsKeepConcurrentImportAndDiscovery(t *testing.T) {
+	s, ctx := storetest.Open(t), t.Context()
+	site := addSite(t, s, nil)
+	day := date("2026-12-01")
+	check(t, s.SetPaymentsUntil(ctx, site.ID, day))
+	check(t, s.SetOrigin(ctx, site.ID, "https://www.demo.example"))
+	check(t, s.SetBrandSplit(ctx, site.ID, true))
+	check(t, s.SetAnalyticsFilters(ctx, site, "demo.example", true))
+	site.WindowDays = 90
+	check(t, s.SaveSite(ctx, site))
+	got, err := s.Site(ctx, site.ID)
+	check(t, err)
+	if got.WindowDays != 90 || got.Origin != "https://www.demo.example" || !got.BrandSplit ||
+		got.AnalyticsHost != "demo.example" || !got.QueryPages || got.PaymentsUntil == nil || !got.PaymentsUntil.Equal(day) {
+		t.Errorf("lost concurrent changes: %+v", got)
+	}
+	site.Analytics = "properties/2"
+	check(t, s.SaveSite(ctx, site))
+	got, err = s.Site(ctx, site.ID)
+	check(t, err)
+	if got.AnalyticsHost != "" || got.QueryPages {
+		t.Errorf("old property filters carried over: %+v", got)
+	}
+}
+
 func TestAnotherPropertyForgetsTheOldMoney(t *testing.T) {
 	s, ctx := storetest.Open(t), t.Context()
 	site := addSite(t, s, nil)
@@ -425,7 +475,7 @@ func TestAnotherPropertyForgetsTheOldMoney(t *testing.T) {
 	p := store.Period{From: day, To: day}
 	save := func() {
 		check(t, s.SaveSearchDay(ctx, site.ID, day, store.SearchTotal{Clicks: 5, Impressions: 10}, nil))
-		check(t, s.SaveLandingDays(ctx, site.ID, day, day, []store.LandingTotal{{Day: day, Orders: 1, Cents: 100}}, []store.LandingRow{{Day: day, Orders: 1, Cents: 100}}))
+		check(t, s.SaveLandingDays(ctx, site, day, day, []store.LandingTotal{{Day: day, Orders: 1, Cents: 100}}, []store.LandingRow{{Day: day, Orders: 1, Cents: 100}}))
 	}
 	save()
 	site.Name = "New name"

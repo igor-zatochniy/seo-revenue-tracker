@@ -127,8 +127,12 @@ type LandingTotal struct {
 
 // SaveLandingDays replaces a span of days from GA4. A day without visits is
 // loaded, too, so it gets zeros.
-func (s *Store) SaveLandingDays(ctx context.Context, site int32, from, to time.Time, totals []LandingTotal, rows []LandingRow) error {
+func (s *Store) SaveLandingDays(ctx context.Context, source Site, from, to time.Time, totals []LandingTotal, rows []LandingRow) error {
 	return s.inTx(ctx, func(tx pgx.Tx) error {
+		if err := lockAnalytics(ctx, tx, source); err != nil {
+			return err
+		}
+		site := source.ID
 		if _, err := tx.Exec(ctx, "DELETE FROM landing_days WHERE site_id=$1 AND day BETWEEN $2 AND $3", site, from, to); err != nil {
 			return err
 		}

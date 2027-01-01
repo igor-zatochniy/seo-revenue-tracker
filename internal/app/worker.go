@@ -24,6 +24,7 @@ type worker struct {
 	settings  web.Settings
 
 	mu      sync.Mutex
+	active  int32
 	waiting map[int32]bool
 	queue   chan int32
 }
@@ -53,7 +54,16 @@ func (w *worker) Progress(site int32) (collect.Progress, bool) {
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return collect.Progress{}, w.waiting[site]
+	return collect.Progress{}, w.waiting[site] || site != 0 && site == w.active
+}
+
+// Once the load starts, a settings change can queue one more run with the
+// new settings. Finishing the current load must leave that request in place.
+func (w *worker) setActive(site int32) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.active = site
+	delete(w.waiting, site)
 }
 
 // run loads all sites now and then every few hours, until the program closes.
@@ -68,10 +78,9 @@ func (w *worker) run(ctx context.Context) {
 		case <-timer.C:
 			w.all(ctx)
 		case site := <-w.queue:
+			w.setActive(site)
 			w.load(ctx, site)
-			w.mu.Lock()
-			delete(w.waiting, site)
-			w.mu.Unlock()
+			w.setActive(0)
 		}
 	}
 }
