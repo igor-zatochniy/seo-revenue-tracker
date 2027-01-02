@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -114,5 +115,47 @@ func TestLinksToFixes(t *testing.T) {
 		if strings.Count(fixes, `id="`+code+`"`) != 1 {
 			t.Errorf("a link leads to #%s, and the fixes have no such place", code)
 		}
+	}
+}
+
+// The sums in the report agree with their total, and no page is there twice.
+func TestReportAddsUp(t *testing.T) {
+	s := storetest.Open(t)
+	if err := demo.Fill(t.Context(), s, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	p := visit(t, New(Config{Store: s, Demo: true}))
+	number := func(text string) int {
+		n, err := strconv.Atoi(strings.ReplaceAll(text, ",", ""))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	for _, site := range []string{"1", "2"} {
+		page := p.open("/sites/" + site + "/report")
+		sum := 0
+		for _, found := range regexp.MustCompile(`<div class="worth"><strong>\$([\d,]+)</strong>`).FindAllStringSubmatch(page, -1) {
+			sum += number(found[1])
+		}
+		total := regexp.MustCompile(`Together: \$([\d,]+) a month`).FindStringSubmatch(page)
+		if sum == 0 || total == nil || number(total[1]) != sum {
+			t.Errorf("site %s: the lines give %d, the total is %v", site, sum, total)
+		}
+	}
+	p.sees(p.open("/sites/1/report"), "1 page already counted above", "A page with several problems is counted once, in the first fix.")
+	p.sees(p.open("/sites/1/fixes"), "A page can be in several fixes, so do not add the sums up.")
+}
+
+func TestKinds(t *testing.T) {
+	if got := (view{Lang: english}).Kind("canonical_wrong", "Canonical веде на сторінку з іншим вмістом"); got != "Canonical leads to a page with different content" {
+		t.Error(got)
+	}
+	// A problem from a newer SEO Auditor: no Ukrainian words in English.
+	if got := (view{Lang: english}).Kind("brand_new_problem", "Нова проблема"); got != "Brand new problem" {
+		t.Error(got)
+	}
+	if got := (view{Lang: ukrainian}).Kind("brand_new_problem", "Нова проблема"); got != "Нова проблема" {
+		t.Error(got)
 	}
 }

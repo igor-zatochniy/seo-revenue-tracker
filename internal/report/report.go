@@ -327,6 +327,40 @@ func (r *Report) Affected(f *Fix) []*Page {
 	return list
 }
 
+// Own is what a fix adds to the fixes before it. A page often has several
+// problems, and its money belongs only to the first of them.
+type Own struct {
+	Month float64 // of the pages that no earlier fix touches
+	Named int     // pages with visitors that an earlier fix touches, too
+}
+
+// Owns counts every page once, so that the sums of a list can be added up. The
+// order stays as it is. Problems of the whole site have no money of their own.
+func (r *Report) Owns(fixes []*Fix) []Own {
+	owns := make([]Own, len(fixes))
+	named := map[int32]bool{}
+	for i, f := range fixes {
+		if f.Issue.WholeSite {
+			continue
+		}
+		mine := map[int32]bool{}
+		for _, page := range r.Affected(f) {
+			switch {
+			case mine[page.ID] || page.PageTotal.Clicks == 0:
+			case named[page.ID]:
+				owns[i].Named++
+			default:
+				owns[i].Month += page.Month
+			}
+			mine[page.ID] = true
+		}
+		for id := range mine {
+			named[id] = true
+		}
+	}
+	return owns
+}
+
 // Half says how many pages bring half of the value.
 func (r *Report) Half() int {
 	sum := 0.0

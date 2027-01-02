@@ -1,7 +1,9 @@
 package web
 
 import (
+	"math"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/igor-zatochniy/seo-revenue-tracker/internal/local"
@@ -23,9 +25,20 @@ type clientPage struct {
 	Author  local.Author
 	CanSign bool
 	Date    string
-	Lines   []fixLine
-	Rest    int // fixes that weigh less and are not in the report
+	Lines   []clientLine
+	Total   float64 // of the lines together, every page once
+	Rest    int     // fixes that weigh less and are not in the report
 }
+
+// clientLine is a fix with the money that the fixes above it have not named.
+// A client adds the sums up, and a page with two problems must not pay twice.
+type clientLine struct {
+	fixLine
+	report.Own
+}
+
+// New is the number of pages that the fixes above have not named.
+func (l clientLine) New() int { return max(0, l.Of()-l.Named) }
 
 func (s *server) client(w http.ResponseWriter, r *http.Request, v view) error {
 	n, err := s.numbers(r, v, "client")
@@ -45,14 +58,18 @@ func (s *server) client(w http.ResponseWriter, r *http.Request, v view) error {
 	if err != nil {
 		return err
 	}
-	for _, fix := range n.Fixes {
-		switch {
-		case fix.MoneyPoints <= 0: // nobody comes to these pages from Google
-		case len(p.Lines) < clientFixes:
-			p.Lines = append(p.Lines, n.line(fix, clientPages))
-		default:
-			p.Rest++
-		}
+	// Nobody comes from Google to the pages of the fixes without points.
+	fixes := slices.DeleteFunc(slices.Clone(n.Fixes), func(fix *report.Fix) bool { return fix.MoneyPoints <= 0 })
+	shown := fixes[:min(clientFixes, len(fixes))]
+	p.Rest = len(fixes) - len(shown)
+	unit := 1.0 // the sums are shown in whole clicks or in whole money, and the total has to agree with them
+	if n.Value.ByMoney {
+		unit = 100
+	}
+	for i, own := range n.Owns(shown) {
+		own.Month = math.Round(own.Month/unit) * unit
+		p.Lines = append(p.Lines, clientLine{n.line(shown[i], clientPages), own})
+		p.Total += own.Month
 	}
 	s.show(w, r, http.StatusOK, "client", p)
 	return nil
@@ -130,7 +147,8 @@ func (p clientPage) Sources() string {
 }
 
 // Advice is what to do about a problem and why. The audit brings its own words,
-// but only in Ukrainian.
+// but only in Ukrainian, so a problem that is not here goes without advice in
+// English.
 func (v view) Advice(f *report.Fix) [2]string {
 	if v.Lang == ukrainian {
 		return [2]string{f.Action, f.Reason}

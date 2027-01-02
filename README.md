@@ -46,7 +46,7 @@ In this example one page of a shop got `noindex` by mistake. By the share of pag
 
 What does not touch the money stands apart, below the list. Google does not rank pages by security headers, so they have no place in that order, though they are worth adding.
 
-**Client report.** One button on the summary makes a report for the owner of the site: what Google brings, up to ten fixes in the order of revenue with what to do and why, and the pages that lost visitors. Your name and contact are at the top and at the end. Another button saves it as a PDF.
+**Client report.** One button on the summary makes a report for the owner of the site: what Google brings, up to ten fixes in the order of revenue with what to do and why, and the pages that lost visitors. A page with several problems is counted once, so the sums can be added up. Your name and contact are at the top and at the end. Another button saves it as a PDF.
 
 ![The first page of a client report: revenue from Google and the first two of nine fixes in the order of revenue](docs/report.png)
 
@@ -81,7 +81,7 @@ value = (R + 3A) / (C + 3K) × M
 
 Three average orders of the section soften the effect of chance: a single lucky order on ten clicks does not lift a page to the top, and a page with a thousand clicks speaks for itself.
 
-Points of a fix are the weight of the problem in SEO Auditor times the share of value on its pages. SEO Auditor itself takes the share of pages. Problems of the whole site keep the points of SEO Auditor.
+Points of a fix are the weight of the problem in SEO Auditor times the share of value on its pages. SEO Auditor itself takes the share of pages, and from version 1.5.0 on it counts the home page, a category, or a service as ten pages. Problems of the whole site keep the points of SEO Auditor.
 
 Both formulas are also in plain SQL with checks, on made-up data: [`demo/page-value.sql`](demo/page-value.sql). The report by groups of leads is in [`demo/groups.sql`](demo/groups.sql). Any PostgreSQL from version 15 runs them:
 

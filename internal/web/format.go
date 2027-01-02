@@ -136,6 +136,7 @@ func span(lang int, p store.Period) string {
 var forms = map[string][2][3]string{
 	"page":        {{"page", "pages"}, {"сторінка", "сторінки", "сторінок"}},
 	"of pages":    {{"page", "pages"}, {"сторінці", "сторінках", "сторінках"}},
+	"pages count": {{"page", "pages"}, {"сторінку", "сторінки", "сторінок"}},
 	"click":       {{"click", "clicks"}, {"клік", "кліки", "кліків"}},
 	"from clicks": {{"click", "clicks"}, {"кліка", "кліків", "кліків"}},
 	"for pages":   {{"page", "pages"}, {"сторінки", "сторінок", "сторінок"}},

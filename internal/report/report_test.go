@@ -2,6 +2,7 @@ package report
 
 import (
 	"math"
+	"slices"
 	"testing"
 	"time"
 
@@ -253,5 +254,63 @@ func TestWhy(t *testing.T) {
 		if got := why(before, c.now); got != c.want {
 			t.Errorf("%+v is %s, want %s", c.now, got, c.want)
 		}
+	}
+}
+
+// A client adds the sums of a list up, and every page is in them once.
+func TestOwnsCountEveryPageOnce(t *testing.T) {
+	s, shop, _ := sites(t)
+	r, err := Build(t.Context(), s, shop)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := slices.Concat(r.Fixes, r.Aside)
+	owns := r.Owns(all)
+	together, added, plain, named := map[int32]float64{}, 0.0, 0.0, 0
+	for i, f := range all {
+		if f.Issue.WholeSite {
+			if owns[i] != (Own{}) {
+				t.Errorf("%s: %+v", f.Code, owns[i])
+			}
+			continue
+		}
+		for _, page := range r.Affected(f) {
+			together[page.ID] = page.Month
+		}
+		added += owns[i].Month
+		plain += f.Month
+		named += owns[i].Named
+	}
+	want := 0.0
+	for _, month := range together {
+		want += month
+	}
+	if math.Abs(added-want) > 0.01 || added > r.Value.Month || named == 0 || plain < added+1 {
+		t.Errorf("added up %.2f, the pages bring %.2f, without care %.2f, %d pages in several fixes", added, want, plain, named)
+	}
+	// The closed page is in the first two fixes, and only the first one has its money.
+	if f := r.Fixes[1]; r.Fixes[0].Code != "noindex" || f.Code != "traffic_loss" || owns[0].Month != r.Fixes[0].Month || owns[1].Named != 1 || math.Abs(owns[1].Month-(f.Month-r.Fixes[0].Month)) > 0.01 {
+		t.Errorf("%s %+v, %s %+v", r.Fixes[0].Code, owns[0], f.Code, owns[1])
+	}
+}
+
+// SEO Auditor 1.5.0 found out about canonicals that lead to another page. Such a
+// page drops out of Google, so this is why it lost its clicks.
+func TestWrongCanonicalIsAReason(t *testing.T) {
+	s, shop, _ := sites(t)
+	boots := []store.IssuePage{{Key: "demo-shop.example/shoes/leather-ankle-boots", URL: "/shoes/leather-ankle-boots/"}}
+	err := s.SaveAudit(t.Context(), shop.ID, store.Audit{AuditID: "00000000-0000-4000-8000-000000000150", Audited: time.Now(), Pages: 500}, []store.Issue{
+		{Code: "traffic_loss", Kind: "traffic_loss", Priority: "critical", Title: "T", Weight: 15, Points: 1, Pages: 1, Addresses: boots},
+		{Code: "canonical_wrong", Kind: "canonical_wrong", Priority: "high", Title: "T", Weight: 30, Points: 0.1, Pages: 1, Addresses: boots},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := Build(t.Context(), s, shop)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Drops) == 0 || r.Drops[0].Fix == nil || r.Drops[0].Fix.Kind != "canonical_wrong" || r.Fixes[0].Kind != "canonical_wrong" {
+		t.Errorf("%+v", r.Drops)
 	}
 }
