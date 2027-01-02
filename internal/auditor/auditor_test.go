@@ -159,6 +159,24 @@ func TestReadsAnAudit(t *testing.T) {
 	}
 }
 
+// SEO Auditor 1.5.0 adds the type of a page to its address and counts such pages
+// as ten. The weight of a problem stays what it is.
+func TestReadsPageTypes(t *testing.T) {
+	var answer overview
+	err := json.Unmarshal([]byte(`{"overview":{"origin":"https://www.demo.example","sections":[{"name":"/","pages":[[1,"/",200,1,"home"],[2,"/shoes/",200,1,"category"],[3,"/shoes/p1/",200,1]]}],
+		"issues":[{"id":"canonical_wrong","key":"canonical_wrong","priority":"high","title":"T","count":1,"pages":1,"share":0.47619,"points":14.2857,"targets":[2],"kinds":{"category":1},"hidden":true}]}}`), &answer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := answer.Overview
+	if got := o.Sections[0].Pages; len(got) != 3 || got[1] != (page{2, "/shoes/"}) || got[2] != (page{3, "/shoes/p1/"}) {
+		t.Errorf("%+v", got)
+	}
+	if weight := weightOf(o.Issues[0]); weight < 29.99 || weight > 30.01 || o.Issues[0].Targets[0] != 2 {
+		t.Errorf("weight %f, %+v", weight, o.Issues[0])
+	}
+}
+
 func TestSendsTheMostVisitedPages(t *testing.T) {
 	f := start(t)
 	f.busy = 1 // it asks to wait

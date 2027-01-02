@@ -39,7 +39,7 @@ const (
 )
 
 // closing are the problems that take a page out of Google, the plainest first.
-var closing = []string{"http_4xx", "http_5xx", "request_failed", "noindex", "robots_blocked", "googlebot_blocked", "javascript_indexing", "canonical_broken", "canonical_other", "canonical_conflict", "soft_404", "traffic_loss"}
+var closing = []string{"http_4xx", "http_5xx", "request_failed", "noindex", "robots_blocked", "googlebot_blocked", "canonical_wrong", "javascript_indexing", "canonical_broken", "canonical_other", "canonical_conflict", "soft_404", "traffic_loss"}
 
 // clicks finds valuable pages that get fewer clicks than usual. Orders of one
 // page are too few to notice that something broke, and clicks are not. It goes

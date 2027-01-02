@@ -18,6 +18,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/igor-zatochniy/seo-revenue-tracker/internal/collect"
 	"github.com/igor-zatochniy/seo-revenue-tracker/internal/google"
@@ -222,6 +223,10 @@ func (v view) Price(cents float64) string { return money(v.Lang, v.Site.Currency
 func (v view) Kind(kind, title string) string {
 	if names, there := kinds[kind]; there {
 		return names[v.Lang]
+	}
+	if words := []rune(strings.ReplaceAll(kind, "_", " ")); v.Lang != ukrainian && len(words) > 0 {
+		// A newer SEO Auditor finds something new and names it in Ukrainian.
+		return string(unicode.ToUpper(words[0])) + string(words[1:])
 	}
 	return title
 }
