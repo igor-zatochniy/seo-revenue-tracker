@@ -69,6 +69,7 @@
   <ol class="first">
     {{range .First}}<li><a href="/sites/{{$.Site.ID}}/fixes#{{.Code}}"><span class="place">{{.PlaceByMoney}}</span><span class="what">{{$.Kind .Kind .Title}}</span><span class="worth">{{if .Issue.WholeSite}}<small>{{$.T "whole site"}}</small>{{else}}<strong>{{$.Worth .Month}}</strong><small>{{$.T "a month on" ($.N .WithData "of pages")}}</small>{{end}}</span></a></li>{{end}}
   </ol>
+  {{if .Overlap}}<p class="muted">{{.T "fixes overlap"}}</p>{{end}}
 </section>
 {{end}}
 

@@ -40,6 +40,10 @@ type clientLine struct {
 // New is the number of pages that the fixes above have not named.
 func (l clientLine) New() int { return max(0, l.Of()-l.Named) }
 
+// Counted says that the money of the fix is in the lines above. Its other pages,
+// if there are any, have no visitors from Google and bring nothing.
+func (l clientLine) Counted() bool { return l.Named > 0 && (l.New() == 0 || l.Own.Month == 0) }
+
 func (s *server) client(w http.ResponseWriter, r *http.Request, v view) error {
 	n, err := s.numbers(r, v, "client")
 	if err != nil {

@@ -11,7 +11,7 @@
 <section class="blank"><p>{{.T "no fixes"}}</p></section>
 {{else}}
 {{with .Strip}}<div class="bleed tips"><svg class="strip" width="100%" height="190" role="group" aria-label="{{$.T "fixes"}}">{{range $i, $_ := .}}<a href="#{{.Code}}" tabindex="-1" class="piece s{{.Tone}}{{if .Broad}} broad{{else if .Slim}} slim{{end}}" aria-label="{{.Title}}: {{$.T "points" .Points}}" data-name="{{.Title}}" data-text="{{$.T "points" .Points}}" data-lines=""><svg x="{{.X}}" width="{{.Width}}" height="190"><rect class="light" width="100%" height="190"/>{{if .Label}}<g class="words"><text class="worth" x="14" y="16" dy=".9em">{{.Points}}</text>{{if .Broad}}<text class="name" x="14" y="128">{{.Title}}</text>{{end}}</g>{{end}}</svg></a>{{end}}</svg></div>{{end}}
-<p class="muted wide-text">{{.T "fixes text"}} {{.T "fixes caution"}}</p>
+<p class="muted wide-text">{{.T "fixes text"}} {{.T "fixes caution"}} {{.T "fixes overlap"}}</p>
 {{if .Audit.ClicksSent}}<p class="muted">{{.T "clicks sent" (.N .Audit.ClicksSent "for pages")}}</p>{{end}}
 <nav class="switch" data-swap="main" aria-label="{{.T "fixes"}}"><a href="/sites/{{.Site.ID}}/fixes"{{if not .ByPages}} aria-current="true"{{end}}>{{if .Value.ByMoney}}{{.T "by money"}}{{else}}{{.T "by clicks"}}{{end}}</a><a href="/sites/{{.Site.ID}}/fixes?by=pages"{{if .ByPages}} aria-current="true"{{end}}>{{.T "by pages"}}</a></nav>
 <div class="fixes">

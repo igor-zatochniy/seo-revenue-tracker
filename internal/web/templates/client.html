@@ -33,7 +33,7 @@
         <div class="what"><h4>{{$.Kind .Kind .Title}}</h4>
           {{with $.Advice .Fix}}{{if index . 0}}<p><strong>{{$.Sentence (index . 0)}}</strong> {{index . 1}}</p>{{end}}{{end}}
           {{if .Top}}<p class="paper-pages">{{range $i, $page := .Top}}{{if $i}}, {{end}}<a href="{{.URL}}">{{.Path}}</a>{{end}}{{if .More}} {{$.T "paper more" ($.N .More "page")}}{{end}}</p>{{end}}</div>
-        <div class="worth">{{if .Issue.WholeSite}}<small>{{$.T "whole site"}}</small>{{else if not .New}}<small>{{$.T "paper named all"}}</small>{{else}}<strong>{{$.Worth .Own.Month}}</strong><small>{{$.T "a month on" ($.N .New "of pages")}}</small>{{if .Named}}<small>{{$.T "paper named" ($.N .Named "pages count")}}</small>{{end}}{{end}}</div></li>{{end}}
+        <div class="worth">{{if .Issue.WholeSite}}<small>{{$.T "whole site"}}</small>{{else if .Counted}}<small>{{$.T "paper named all"}}</small>{{else}}<strong>{{$.Worth .Own.Month}}</strong><small>{{$.T "a month on" ($.N .New "of pages")}}</small>{{if .Named}}<small>{{$.T "paper named" ($.N .Named "pages count")}}</small>{{end}}{{end}}</div></li>{{end}}
     </ol>
     {{if .Total}}<p class="paper-total">{{.T "paper total" (.Worth .Total)}}</p>{{end}}
     {{if .Rest}}<p>{{.T "paper rest" (.N .Rest "fix")}}</p>{{end}}
@@ -50,7 +50,7 @@
   </section>{{end}}
   <section class="paper-how">
     <h3>{{.T "paper how"}}</h3>
-    <p>{{if .Value.ByMoney}}{{.T "paper how text"}}{{else}}{{.T "paper how clicks"}}{{end}}</p>
+    <p>{{if .Value.ByMoney}}{{.T "paper how text"}}{{else}}{{.T "paper how clicks"}}{{end}}{{if and .Lines .Value.ByMoney}} {{.T "paper site month" (.Worth .Value.Month)}}{{end}}</p>
     <p>{{.Sentence (.T "paper period" .Dates)}} {{.T "paper sources" .Sources}}{{if .Demo}} {{.T "demo"}}{{end}}</p>
   </section>
   {{if .Signed}}<footer class="paper-contact">{{.T "paper questions" .Contacts}}</footer>{{end}}

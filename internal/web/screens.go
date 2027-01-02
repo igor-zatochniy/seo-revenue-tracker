@@ -99,6 +99,7 @@ type summaryPage struct {
 	Tiles           []tile
 	Chart           *Chart
 	First           []*report.Fix
+	Overlap         bool // a page is in several of them
 	Groups          *report.Groups
 	Later           string
 	// Client leaves out the advice to the person at the program.
@@ -139,6 +140,7 @@ func (s *server) summary(w http.ResponseWriter, r *http.Request, v view) error {
 			p.First = append(p.First, fix)
 		}
 	}
+	p.Overlap = slices.ContainsFunc(n.Owns(p.First), func(own report.Own) bool { return own.Named > 0 })
 	s.show(w, r, http.StatusOK, "summary", p)
 	return nil
 }

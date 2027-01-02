@@ -138,13 +138,44 @@ func TestReportAddsUp(t *testing.T) {
 		for _, found := range regexp.MustCompile(`<div class="worth"><strong>\$([\d,]+)</strong>`).FindAllStringSubmatch(page, -1) {
 			sum += number(found[1])
 		}
-		total := regexp.MustCompile(`Together: \$([\d,]+) a month`).FindStringSubmatch(page)
+		total := regexp.MustCompile(`Together: \$([\d,]+) in an ordinary month`).FindStringSubmatch(page)
 		if sum == 0 || total == nil || number(total[1]) != sum {
 			t.Errorf("site %s: the lines give %d, the total is %v", site, sum, total)
 		}
 	}
 	p.sees(p.open("/sites/1/report"), "1 page already counted above", "A page with several problems is counted once, in the first fix.")
 	p.sees(p.open("/sites/1/fixes"), "A page can be in several fixes, so do not add the sums up.")
+	p.sees(p.open("/sites/1"), "A page can be in several fixes, so do not add the sums up.")
+}
+
+// Pages without visitors bring nothing, and a fix that adds only them does not
+// bring $0. A problem from a newer SEO Auditor is named in English all the same.
+func TestReportCountsPagesWithoutVisitors(t *testing.T) {
+	s := storetest.Open(t)
+	if err := demo.Fill(t.Context(), s, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	at := func(paths ...string) (list []store.IssuePage) {
+		for _, path := range paths {
+			list = append(list, store.IssuePage{Key: "demo-shop.example" + strings.TrimSuffix(path, "/"), URL: path})
+		}
+		return list
+	}
+	const boots = "/shoes/leather-ankle-boots/"
+	err := s.SaveAudit(t.Context(), 1, store.Audit{AuditID: "00000000-0000-4000-8000-000000000151", Audited: time.Now(), Pages: 500}, []store.Issue{
+		{Code: "noindex", Kind: "noindex", Priority: "high", Title: "Закрито", Weight: 50, Points: 1, Pages: 1, Addresses: at(boots)},
+		{Code: "brand_new", Kind: "brand_new", Priority: "high", Title: "Нова проблема", Action: "Нова дія", Reason: "Нова причина", Weight: 30, Points: 1, Pages: 3, Addresses: at(boots, "/nobody-1/", "/nobody-2/")},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := visit(t, New(Config{Store: s, Demo: true})).open("/sites/1/report")
+	if strings.Contains(page, "$0</strong>") || !strings.Contains(page, "<small>Already counted above</small>") {
+		t.Error("a fix without money of its own shows $0")
+	}
+	if !strings.Contains(page, "<h4>Brand new</h4>") || strings.Contains(page, "Нова") {
+		t.Error("the new problem is not named in English")
+	}
 }
 
 func TestKinds(t *testing.T) {
